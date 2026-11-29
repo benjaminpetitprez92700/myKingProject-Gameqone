@@ -94,7 +94,7 @@ function watchSize(el) {
 function startGame(o) {
   unlockAudio();
   opts = {
-    ...o, game: 'stratego', pieceStyle: 'france', rules: 'complet', place: S.place, level: 'moyen', thumbs: pieceThumb,
+    ...o, game: 'stratego', pieceStyle: 'france', rules: 'complet', place: S.place, level: 'difficile', thumbs: pieceThumb,
     names: o.names || [myName(), o.mode === 'ai' ? 'Ordi' : (S.p2 || 'Joueur 2')],
     colors: ['#3a86ff', '#ff006e'], color: '#3a86ff',
   };

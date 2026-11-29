@@ -2,6 +2,7 @@
 // parachutistes, IA, mode 2 joueurs (on se passe le téléphone) et jeu en ligne.
 import { W, BY_ID, geom, xy, isCross, isDark, isFighter, objectives, army, fight, raid, allActions, autoSetup, v1Path } from './rules.js';
 import { fx } from '../fx.js';
+import { chooseMove } from './ai.js';
 import { portrait } from './art.js';
 
 export const ARMY = [{ main: '#b3261e', dark: '#6e130d', light: '#e8574d' }, { main: '#1f4e9e', dark: '#0f2a5a', light: '#4f86d9' }];
@@ -10,7 +11,7 @@ const VALUE = {
   capitaine: 10, commandant: 11, ltcolonel: 12, colonel: 13, general: 16, espion: 6, drapeau: 400, plan: 400,
   mine: 3, bomberet: 2.5, v1: 7, dca: 4, citerne: 6, barrage: 3, bombardier: 8,
 };
-const AI_NOISE = { facile: 4, moyen: 1.2, difficile: 0.3 };
+const AI_NOISE = { facile: 3, moyen: 0.8, difficile: 0.15 };
 export const HELP = {
   corpsfranc: '1re avance : bond jusqu\'à 3 cases', sapeur: 'désamorce mines et bombes', parachutiste: 'saute 1 fois chez l\'ennemi puis attaque',
   general: 'seul un espion peut le prendre', espion: 'seul capable de prendre le Général', drapeau: 'à protéger !', plan: 'à protéger !',
@@ -470,62 +471,8 @@ export class Stratego {
   // ---------- IA ----------
   _aiPlay() {
     if (this.paused) return setTimeout(() => this.running && this._aiPlay(), 300);
-    const me = this.turn, foe = 1 - me, b = this.board, lvl = this.opts.level, G = this.G, dir = me === 0 ? -1 : 1;
-    const pool = {};
-    for (const id of army(G.mode)) pool[id] = (pool[id] || 0) + 1;
-    for (const id of this.lost[foe]) pool[id]--;
-    for (const p of b) if (p && p.side === foe && p.revealed) pool[p.id]--;
-    const guess = (t) => {
-      if (t.revealed) return [[t.id, 1]];
-      let ids = Object.keys(pool).filter((id) => pool[id] > 0);
-      if (t.dropped) ids = ids.filter((id) => ['parachutiste', 'bomberet', 'mine'].includes(id));
-      else if (t.moved) ids = ids.filter((id) => !['mine', 'bomberet', 'bombardier'].includes(id));
-      const tot = ids.reduce((s, id) => s + pool[id], 0) || 1;
-      return ids.map((id) => [id, pool[id] / tot]);
-    };
-    const groundVal = (att, def) => { const r = fight(att, def); return r === 'win' ? VALUE[def] + 0.5 : r === 'lose' ? -VALUE[att] : VALUE[def] - VALUE[att]; };
-    const raidVal = (att, def) => { const r = raid(def); return r === 'win' ? VALUE[def] : r === 'lose' ? -VALUE[att] : 0.3; };
-    const exp = (t, f) => guess(t).reduce((acc, [id, pr]) => acc + pr * f(id), 0);
-    const danger = (to, id) => {
-      let s = 0; const [x, y] = xy(G, to);
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= G.H) continue;
-        const n = b[ny * W + nx];
-        if (n && n.side === foe) s += n.revealed ? (isFighter(n.id) && fight(n.id, id) === 'win' ? -VALUE[id] * 0.9 : 0.4) : -VALUE[id] * 0.12;
-      }
-      return s;
-    };
-    let best = null;
-    for (const m of this.acts) {
-      const a = b[m.from]; let s = 0;
-      if (m.k === 'raid') s = exp(b[m.to], (id) => raidVal(a.id, id)) * 1.1 - (this.noFuel[me] ? 2 : 0);
-      else if (m.k === 'v1') {
-        const path = v1Path(G, b, m.from); let v = -VALUE.v1;
-        for (const i of path) { const t = b[i]; if (!t || t.side === me) continue; if (t.revealed && t.id === 'barrage') { v += 3; break; } v += t.revealed ? (['drapeau', 'plan'].includes(t.id) ? 0 : VALUE[t.id]) : 4; }
-        s = v;
-      } else if (m.k === 'drop') {
-        if (a.id === 'parachutiste') {
-          // se poser à côté d'une cible intéressante et l'attaquer aussitôt
-          b[m.to] = a; b[m.from] = null;
-          let bestAtt = -1, bestV = -1;
-          for (const t of this._neighbourFoes(m.to)) { const v = exp(b[t], (id) => groundVal(a.id, id)); if (v > bestV) { bestV = v; bestAtt = t; } }
-          b[m.from] = a; b[m.to] = null;
-          m.att = bestAtt; s = bestAtt >= 0 ? bestV - 0.5 : -1.5;
-        } else s = this._neighbourFoesOf(m.to, me).length * 0.6 - 0.8;
-      } else {
-        const t = b[m.to], [fx0, fy0] = xy(G, m.from), [tx, ty] = xy(G, m.to);
-        if (t) s = exp(t, (id) => groundVal(a.id, id)) * (a.id === 'corpsfranc' ? 1.4 : 1) + (a.id === 'corpsfranc' ? 1 : 0);
-        else {
-          s = (ty - fy0) * dir * 0.25 * (VALUE[a.id] < 8 && isFighter(a.id) ? 1 : 0.2) + danger(m.to, a.id);
-          if (['drapeau', 'plan'].includes(a.id)) s -= 1.5;
-          if (a.id === 'general') s -= 0.3;
-          if (isDark(tx, ty) && !isDark(fx0, fy0) && VALUE[a.id] >= 8) s -= 0.6; // garder les gros sur les blancs
-        }
-      }
-      s += (Math.random() - 0.5) * AI_NOISE[lvl];
-      if (!best || s > best.s) best = { m, s };
-    }
-    if (best) this._do(best.m);
+    const m = chooseMove({ G: this.G, board: this.board, lost: this.lost, noFuel: this.noFuel, acts: this.acts, turn: this.turn, hist: this.hist, noise: AI_NOISE[this.opts.level] ?? 0.3 });
+    if (m) this._do(m);
   }
   _neighbourFoesOf(i, side) {
     const [x, y] = xy(this.G, i), out = [];
