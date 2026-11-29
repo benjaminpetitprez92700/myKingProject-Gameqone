@@ -3,7 +3,7 @@ import { Stratego } from './stratego/game.js';
 import { Stratego3D } from './stratego/game3d.js';
 import { portrait } from './stratego/art.js';
 import { hostGame, joinGame } from './net.js';
-import { guideHTML } from './guide.js';
+import { guideHTML, pieceThumb } from './guide.js';
 import { playIntro } from './intro.js';
 import { fx, setPrefs, unlockAudio, audio } from './fx.js';
 
@@ -26,7 +26,7 @@ function seg(id, key) {
   el.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; fx.tap(); S[key] = b.dataset.v; save(); paint(); };
   paint();
 }
-seg('placeSeg', 'place');
+
 $('myName').value = S.name; $('p2Name').value = S.p2;
 $('myName').oninput = (e) => { S.name = e.target.value.trim(); save(); };
 $('p2Name').oninput = (e) => { S.p2 = e.target.value.trim(); save(); };
@@ -92,7 +92,7 @@ function watchSize(el) {
 function startGame(o) {
   unlockAudio();
   opts = {
-    ...o, game: 'stratego', pieceStyle: 'france', rules: 'complet', place: S.place, level: 'moyen',
+    ...o, game: 'stratego', pieceStyle: 'france', rules: 'complet', place: S.place, level: 'moyen', thumbs: pieceThumb,
     names: o.names || [myName(), o.mode === 'ai' ? 'Ordi' : (S.p2 || 'Joueur 2')],
     colors: ['#3a86ff', '#ff006e'], color: '#3a86ff',
   };

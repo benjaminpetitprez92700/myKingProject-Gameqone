@@ -42,11 +42,12 @@ const RULES = [
   ['🔁 Règle des deux cases', "Interdit de faire plus de 3 allers-retours de suite entre les deux mêmes cases."],
 ];
 
-let thumbs = null;
-// portraits 3D des figurines, calculés une fois
-function makeThumbs() {
-  if (thumbs) return thumbs;
-  thumbs = {};
+const thumbSets = {};
+// portraits 3D des figurines (par camp), calculés une fois
+export const pieceThumb = (id, side = 0) => makeThumbs(side)[id];
+function makeThumbs(side = 0) {
+  if (thumbSets[side]) return thumbSets[side];
+  const thumbs = thumbSets[side] = {};
   try {
     const S = 220, r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     r.setSize(S, S); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.3;
@@ -56,7 +57,8 @@ function makeThumbs() {
     const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
     for (const P of PIECES) {
       if (!P.n) continue;
-      const m = buildModel(P.id, 0, true, 'france');
+      const m = buildModel(P.id, side, true, 'france');
+      m.rotation.y = 0;
       m.traverse((o) => { if (o.isSprite) o.visible = false; });
       sc.add(m);
       const tall = ['drapeau', 'bombardier'].includes(P.id) ? 1.1 : 1;

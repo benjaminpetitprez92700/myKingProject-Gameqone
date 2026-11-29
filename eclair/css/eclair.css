@@ -170,3 +170,70 @@ button.ec-big > span, .ec-big-head > span { grid-row: span 2; font-size: 2.2rem;
   .ec-play .ec-card2 .btn, .ec-play .join-row input { padding-top: clamp(6px, 1.1vh, 12px); padding-bottom: clamp(6px, 1.1vh, 12px); min-height: 0; }
   .ec-play .ec-foot .btn, .ec-play .ec-foot .toggle { padding-top: clamp(4px, .8vh, 10px); padding-bottom: clamp(4px, .8vh, 10px); min-height: 0; }
 }
+
+/* placement à la main : menu sur la case touchée */
+.sg-pick { position: absolute; z-index: 8; width: min(420px, calc(100vw - 16px)); max-height: min(70vh, 560px); overflow-y: auto; background: rgba(18,22,14,.97); border: 2px solid #e0b13a; border-radius: 18px; padding: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.6); animation: pop .18s ease-out; text-align: left; }
+.sg-pick.sheet { left: 8px; right: 8px; bottom: calc(var(--safe-b) + 8px); width: auto; max-height: 58vh; }
+.sg-pk-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.sg-pk-head b { font-size: 1.05rem; color: #ffd34d; }
+.sg-pk-head small { flex: 1; color: var(--muted); font-weight: 700; }
+.sg-pk-x { border: 0; background: rgba(255,255,255,.1); color: #fff; width: 34px; height: 34px; border-radius: 10px; font-size: 1rem; cursor: pointer; }
+.sg-pk-acts { display: flex; gap: 8px; margin-bottom: 8px; }
+.sg-pk-acts button { flex: 1; border: 0; border-radius: 12px; padding: 10px; font-weight: 800; background: #3a86ff; color: #fff; cursor: pointer; }
+.sg-pk-acts button[data-act="remove"] { background: #6b7280; }
+.sg-pk-sub { color: var(--muted); font-size: .8rem; font-weight: 700; margin: 2px 0 6px; }
+.sg-pk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+.sg-pk-grid button { position: relative; border: 2px solid transparent; border-radius: 12px; background: rgba(255,255,255,.07); color: #fff; padding: 4px 4px 6px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.sg-pk-grid button:hover { border-color: #ffd34d; }
+.sg-pk-grid img { width: 62px; height: 62px; border-radius: 10px; background: radial-gradient(circle at 50% 40%, #e8dfbf, #a99f78); }
+.sg-pk-grid u { position: absolute; left: 3px; top: 3px; text-decoration: none; background: #ffd34d; color: #3a2600; font-weight: 900; font-size: .72rem; border-radius: 9px; min-width: 18px; text-align: center; padding: 1px 3px; }
+.sg-pk-grid i { position: absolute; right: 3px; top: 3px; font-style: normal; font-weight: 900; font-size: .72rem; background: rgba(0,0,0,.7); border-radius: 8px; padding: 1px 5px; }
+.sg-pk-grid span { font-size: .68rem; font-weight: 800; line-height: 1.1; text-align: center; }
+
+/* bouton « Lancer » à côté de la bombe volante */
+.sg-launch { position: absolute; z-index: 7; border: 0; border-radius: 14px; padding: 10px 16px; font-size: 1.05rem; color: #fff; cursor: pointer;
+  background: linear-gradient(135deg, #ff7a1a, #c2410c); box-shadow: 0 5px 0 #7c2d12, 0 8px 20px rgba(0,0,0,.5); animation: launchPulse 1s ease-in-out infinite; white-space: nowrap; }
+@keyframes launchPulse { 50% { transform: scale(1.08); } }
+
+/* fenêtre de combat */
+.modal.duel { z-index: 20; background: rgba(5, 8, 3, .72); }
+.duel-card { max-width: 640px; width: 100%; padding: 14px; }
+.duel-head { display: flex; align-items: center; gap: 10px; }
+.duel-side { flex: 1; font-weight: 900; font-size: 1.02rem; display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.15; }
+.duel-side i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; }
+.duel-side u { text-decoration: none; background: #ffd34d; color: #3a2600; border-radius: 9px; padding: 0 6px; font-size: .85rem; }
+.duel-side small { color: var(--muted); font-weight: 700; font-size: .75rem; }
+.duel-vs { font-size: 1.8rem; }
+.duel-stage { position: relative; height: min(46vh, 340px); margin: 8px 0; border-radius: 16px; overflow: hidden; background: radial-gradient(ellipse at 50% 30%, #6a5a40, #1e1a12); }
+.duel-stage canvas { width: 100%; height: 100%; display: block; }
+.duel-res { min-height: 1.6em; font-weight: 900; font-size: 1.05rem; color: #fff; margin-bottom: 10px; }
+.duel-res.big { font-size: 1.4rem; color: #ffd34d; animation: pop .3s ease-out; }
+
+/* choix du placement, au milieu de l'écran */
+.sg-choose { position: absolute; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(5,8,3,.55); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); animation: fade .2s; }
+.sg-ch-card { width: 100%; max-width: 520px; background: rgba(22,27,15,.97); border: 2px solid #e0b13a; border-radius: 22px; padding: 18px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.6); animation: pop .25s cubic-bezier(.3,1.5,.5,1); }
+.sg-ch-card h2 { margin: 0 0 4px; color: #ffd34d; font-size: 1.3rem; }
+.sg-ch-card p { margin: 0 0 14px; color: var(--muted); font-size: .9rem; }
+.sg-ch-btn { width: 100%; display: grid; grid-template-columns: 56px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left; border: 0; border-radius: 18px; padding: 14px; margin-top: 10px; color: #fff; cursor: pointer; }
+.sg-ch-btn span { grid-row: span 2; font-size: 2.2rem; text-align: center; }
+.sg-ch-btn b { font-size: 1.15rem; }
+.sg-ch-btn small { font-size: .85rem; opacity: .9; }
+.sg-ch-btn.man { background: linear-gradient(135deg, #3a86ff, #1d4fb8); box-shadow: 0 5px 0 #11306e; }
+.sg-ch-btn.auto { background: linear-gradient(135deg, #2fa84f, #1b6e32); box-shadow: 0 5px 0 #0f4220; }
+.sg-ch-btn:active { transform: translateY(3px); box-shadow: none; }
+/* barre de placement : au milieu en bas, bien lisible */
+body.eclair .arena-controls .setup-ctl { max-width: 640px; }
+@media (orientation: landscape) {
+  body.eclair .arena-controls { left: 50%; right: auto; transform: translateX(-50%); width: min(640px, calc(100vw - 2 * clamp(130px, 13vw, 200px) - 24px)); }
+  body.eclair .arena-controls .setup-btns { flex-direction: row; flex-wrap: wrap; }
+}
+body.eclair .setup-tip { font-size: .95rem; }
+body.eclair .setup-btns .sbtn { flex: 1 1 0; min-width: 0; font-size: .9rem; }
+@media (orientation: portrait) {
+  body.eclair .setup-btns { gap: 6px; }
+  body.eclair .setup-btns .sbtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 4px; font-size: .78rem; line-height: 1.1; }
+  body.eclair .setup-btns .sbtn span { font-size: 1.15rem; }
+}
+/* bandeau « ce que fait l'ordi » */
+.sg-ai { position: absolute; left: 50%; top: calc(var(--safe-t) + 12px); transform: translateX(-50%); z-index: 6; background: rgba(10,12,6,.85); border: 2px solid #4f86d9; color: #fff; font-weight: 900; padding: 8px 16px; border-radius: 14px; white-space: nowrap; animation: pop .2s ease-out; pointer-events: none; }
+@media (orientation: portrait) { .sg-ai { top: auto; bottom: calc(var(--safe-b) + 16px); } }

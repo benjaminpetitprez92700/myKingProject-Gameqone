@@ -3,6 +3,8 @@
 import * as THREE from '../../vendor/three.module.js';
 import { mergeGeometries } from '../../vendor/BufferGeometryUtils.js';
 import { Stratego, ARMY } from './game.js';
+import { playDuel } from './duel3d.js';
+import { fx } from '../fx.js';
 import { W, BY_ID, xy, isCross, isDark, v1Path } from './rules.js';
 
 const V3 = THREE.Vector3;
@@ -402,7 +404,7 @@ export class Stratego3D extends Stratego {
     const ctlH = ctl?.classList.contains('show') ? ctl.offsetHeight + 12 : 0;
     if (land) {
       const side = Math.min(210, Math.max(140, this.vw * 0.14));
-      return { l: side, r: side, t: 10, b: 10 };
+      return { l: side, r: side, t: 10, b: Math.max(10, ctlH) };
     }
     return { l: 6, r: 6, t: 64, b: Math.max(10, ctlH) };
   }
@@ -420,6 +422,7 @@ export class Stratego3D extends Stratego {
 
   stop() {
     super.stop();
+    this.launchEl?.remove(); this.launchEl = null; this._aiBanner(null); this.preview = null;
     this._clearModels();
     this.renderer?.dispose(); this.gl?.remove();
   }
@@ -633,11 +636,16 @@ export class Stratego3D extends Stratego {
     const G = this.G;
     this.zone.visible = this.phase === 'setup';
     if (this.zone.visible) { const side = this.setupSide; this.zone.position.set(0, 0.003, side === 0 ? G.H / 2 - G.R / 2 : -G.H / 2 + G.R / 2); }
-    if (this.phase === 'setup' && this.manual && this.pick) for (const i of this._ownCells()) if (!this.board[i]) this._mark('place', i);
+    if (this.phase === 'setup' && this.manual && !this.pickEl && Object.values(this.stock || {}).some((n) => n)) for (const i of this._ownCells()) if (!this.board[i]) this._mark('place', i);
     if (this.last && this.phase !== 'pass') for (const i of new Set([this.last.from, this.last.to])) this._mark('last', i, 0.002);
-    const focus = this.paraFollow ? this.paraFollow.a.to : this.sel;
+    const focus = this.preview ? this.preview.a.from : this.paraFollow ? this.paraFollow.a.to : this.sel;
     if (focus != null && this.phase !== 'pass') this._mark('sel', focus, 0.006);
-    if (this.phase !== 'pass') for (const t of this._targets()) this._mark(t.k === 'raid' ? 'raid' : this.board[t.to] ? 'attack' : t.k === 'drop' ? 'drop' : 'move', t.to, t.k === 'raid' ? 0.9 : 0.006);
+    if (this.preview) {
+      const a = this.preview.a;
+      if (a.k === 'v1') for (const i of v1Path(this.G, this.board, a.from) || []) this._mark('v1', i, 0.003);
+      else this._mark(a.k === 'raid' ? 'raid' : this.board[a.to] ? 'attack' : a.k === 'drop' ? 'drop' : 'move', a.to, a.k === 'raid' ? 0.9 : 0.006);
+    }
+    if (this.phase !== 'pass' && !this.preview) for (const t of this._targets()) this._mark(t.k === 'raid' ? 'raid' : this.board[t.to] ? 'attack' : t.k === 'drop' ? 'drop' : 'move', t.to, t.k === 'raid' ? 0.9 : 0.006);
     if (this.sel != null && this.acts.some((a) => a.k === 'v1' && a.from === this.sel)) for (const i of v1Path(this.G, this.board, this.sel)) this._mark('v1', i, 0.003);
 
     // figurines
@@ -700,7 +708,11 @@ export class Stratego3D extends Stratego {
         if (c.res === 'lose' && !c.raid) fall(ga); else if (c.res === 'lose' && c.raid) fall(ga);
         if (c.res === 'both') { fall(ga); fall(gd); }
       }
-      banner = this._combatText(c);
+      // fenêtre de combat : la partie attend qu'elle se ferme
+      if (!c.duel && c.t >= 0.6) {
+        c.duel = true; c.hold = true;
+        playDuel({ ...c, text: this._combatText({ ...c, t: 1 }).txt }, { style: this.opts.pieceStyle, names: this.names, mode: this.G.mode }, () => { c.hold = false; c.t = 1.71; this._aiBanner(null); });
+      }
     } else if (this.flyer) this.flyer.visible = false;
 
     // bombe volante
@@ -736,6 +748,45 @@ export class Stratego3D extends Stratego {
     // calques 2D : écran « passe le téléphone » et bandeau de combat
     if (this.phase === 'pass') return this._renderPass(g2);
     if (banner) this._drawBanner(g2, banner);
+    this._launchBtn();
+  }
+
+  _launchBtn() {
+    const ok = this.phase === 'play' && !this.over && this._myTurn() && !this._busy() && this.sel != null && this.acts.some((a) => a.k === 'v1' && a.from === this.sel);
+    if (!ok) { this.launchEl?.remove(); this.launchEl = null; return; }
+    if (!this.launchEl) {
+      const b = this.launchEl = document.createElement('button'); b.className = 'sg-launch'; b.innerHTML = '🚀 <b>Lancer</b>';
+      b.onpointerdown = (e) => e.stopPropagation();
+      b.onclick = (e) => { e.stopPropagation(); if (this.sel == null) return; fx.tap(); const from = this.sel; this.launchEl?.remove(); this.launchEl = null; this._do({ k: 'v1', from }); };
+      document.getElementById('scr-arena').appendChild(b);
+    }
+    const p = this._pos(this.sel); p.y = 0.9; p.project(this.cam);
+    const x = (p.x + 1) / 2 * this.vw, y = (1 - p.y) / 2 * this.vh;
+    this.launchEl.style.left = `${Math.round(x + 26)}px`; this.launchEl.style.top = `${Math.round(y - 22)}px`;
+  }
+
+  _busy() { return super._busy() || !!this.preview; }
+  _do(a, remote = false) {
+    const other = remote || this._isAI(this.turn);
+    if (!other || this.preview || a._shown || this.opts.aiAll) return this._doNow(a, remote, other);
+    // on montre d'abord la figurine choisie et sa cible, puis on joue
+    const tgt = this.board[a.to];
+    const what = a.k === 'v1' ? '🚀 lance une bombe volante !' : a.k === 'raid' ? '✈️ bombarde une figurine !' : a.k === 'drop' ? '🪂 parachute une figurine !' : tgt ? '⚔️ attaque !' : 'déplace une figurine';
+    this.preview = { a, t: 0 };
+    this._aiBanner(`${this.names[this.turn]} ${what}`);
+    setTimeout(() => { if (!this.running) return; this.preview = null; this._doNow({ ...a, _shown: true }, remote, other); }, 1300);
+  }
+  _doNow(a, remote, other) {
+    const { _shown, ...act } = a;
+    super._do(act, remote);
+    if (other && this.anim) this.anim.slow = true;
+    if (!this.combat && !this.anim) this._aiBanner(null);
+  }
+  _after(a) { this._aiBanner(null); return super._after(a); }
+  _aiBanner(txt) {
+    if (!txt) { this.aiEl?.remove(); this.aiEl = null; return; }
+    if (!this.aiEl) { this.aiEl = document.createElement('div'); this.aiEl.className = 'sg-ai'; document.getElementById('scr-arena').appendChild(this.aiEl); }
+    this.aiEl.textContent = txt;
   }
 
   _combatText(c) {

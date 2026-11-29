@@ -70,7 +70,7 @@ export class Stratego {
   }
   _piece(side, id) { return { side, id, revealed: false, moved: false, dropped: false }; }
   get st() { return { board: this.board, hist: this.hist, raids: this.raids }; }
-  stop() { this.drawerEl?.remove(); this.drawerEl = null; this.running = false; window.removeEventListener('resize', this._onResize); this.hud.controls(null); this.opts?.net?.close(); }
+  stop() { this._closePick?.(); this.chooseEl?.remove(); this.chooseEl = null; this.running = false; window.removeEventListener('resize', this._onResize); this.hud.controls(null); this.opts?.net?.close(); }
   setPaused(p) { this.paused = p; }
 
   // ---------- En ligne ----------
@@ -107,29 +107,47 @@ export class Stratego {
     this.phase = 'setup'; this.setupSide = side; this.viewer = side; this.sel = null; this.pick = null;
     this.hud.setChip('Placement');
     this._hudScore();
-    this.manual = this.opts.place === 'manuel';
+    this.hud.controls(null);
+    this._chooser(side);
+  }
+  // au début du placement : on choisit clairement entre placer soi-même ou laisser faire
+  _chooser(side) {
+    this._closePick(); this.chooseEl?.remove();
+    const el = this.chooseEl = document.createElement('div'); el.className = 'sg-choose';
+    el.innerHTML = `<div class="sg-ch-card"><h2>🪖 ${this.names[side]}, place ton armée</h2><p>48 figurines à ranger sur tes 4 rangées. L'adversaire ne les voit pas.</p>
+      <button class="sg-ch-btn man" data-m="manuel"><span>✋</span><b>Je place moi-même</b><small>Touche une case de ton camp, puis choisis la figurine à y poser.</small></button>
+      <button class="sg-ch-btn auto" data-m="auto"><span>🎲</span><b>Placement automatique</b><small>Ton armée est rangée pour toi. Ensuite, touche deux figurines pour les échanger.</small></button></div>`;
+    el.onpointerdown = (e) => e.stopPropagation();
+    el.onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; fx.tap(); el.remove(); this.chooseEl = null; this._beginPlace(side, b.dataset.m === 'manuel'); };
+    document.getElementById('scr-arena').appendChild(el);
+  }
+  _beginPlace(side, manual) {
+    for (let i = 0; i < this.G.N; i++) if (this.board[i]?.side === side) this.board[i] = null;
+    this.sel = null; this.moveFrom = null;
+    this.manual = manual;
     if (this.manual) {
       this.stock = {}; for (const id of army(this.G.mode)) this.stock[id] = (this.stock[id] || 0) + 1;
-      this.hud.toast(`${this.names[side]} : ouvre la réserve à droite et pose tes vignettes`, 2600);
-      this._drawer(true);
+      this.moveFrom = null;
+      this.hud.toast(`${this.names[side]} : touche une case de ton camp pour y poser une figurine`, 2600);
     } else {
       for (const c of autoSetup(this.G, side)) this.board[c.i] = this._piece(side, c.id);
-      this.hud.toast(`${this.names[side]} : touche deux de tes vignettes pour les échanger`, 2400);
+      this.hud.toast('Touche deux de tes figurines pour les échanger', 2400);
     }
     this._setupCtl();
   }
   _setupCtl() {
     const side = this.setupSide, left = this.manual ? Object.values(this.stock).reduce((a, b) => a + b, 0) : 0;
-    const tip = this.manual ? (left ? `Encore ${left} vignette${left > 1 ? 's' : ''} à poser` : 'Tout est posé ! Touche 2 vignettes pour les échanger')
-      : this.G.mode === 'facile' ? 'Astuce : entoure ton drapeau et ton plan de mines' : "Astuce : les cases blanches sont à l'abri des bombardiers";
+    const tip = this.manual ? (left ? `✋ Touche une case pour poser une figurine · encore ${left} à poser` : '✅ Tout est posé ! Touche une figurine pour la déplacer')
+      : '🔁 Touche deux figurines pour les échanger';
     const btns = this.manual
-      ? `<button class="sbtn shuffle" data-a="fill"><span>🎲</span>${left ? 'Compléter' : 'Mélanger'}</button><button class="sbtn shuffle" data-a="clear"><span>🧹</span>Vider</button><button class="sbtn ready" data-a="ready" ${left ? 'disabled' : ''}><span>✅</span>Prêt</button>`
-      : `<button class="sbtn shuffle" data-a="shuffle"><span>🎲</span>Mélanger</button><button class="sbtn ready" data-a="ready"><span>✅</span>Je suis prêt</button>`;
+      ? `<button class="sbtn shuffle" data-a="fill"><span>🎲</span>${left ? 'Compléter au hasard' : 'Mélanger'}</button><button class="sbtn shuffle" data-a="clear"><span>🧹</span>Tout retirer</button><button class="sbtn shuffle" data-a="mode"><span>↩️</span>Changer</button><button class="sbtn ready" data-a="ready" ${left ? 'disabled' : ''}><span>✅</span>Prêt</button>`
+      : `<button class="sbtn shuffle" data-a="shuffle"><span>🎲</span>Mélanger</button><button class="sbtn shuffle" data-a="mode"><span>↩️</span>Changer</button><button class="sbtn ready" data-a="ready"><span>✅</span>Je suis prêt</button>`;
     const el = this.hud.controls(`<div class="setup-ctl"><div class="setup-tip">${tip}</div><div class="setup-btns">${btns}</div></div>`);
     el.onclick = (e) => {
       const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; fx.tap();
       const a = b.dataset.a;
-      if (a === 'shuffle') return this._setup(side);
+      if (a === 'shuffle') return this._beginPlace(side, false);
+      if (a === 'mode') { for (let i = 0; i < this.G.N; i++) if (this.board[i]?.side === side) this.board[i] = null; this.hud.controls(null); return this._chooser(side); }
       if (a === 'ready') return this._ready();
       if (a === 'clear') {
         for (let i = 0; i < this.G.N; i++) { const p = this.board[i]; if (p?.side === side) { this.stock[p.id]++; this.board[i] = null; } }
@@ -153,52 +171,46 @@ export class Stratego {
     return out;
   }
 
-  // Réserve (accordéon à droite) pour le placement à la main
-  _drawer(open) {
-    const host = document.getElementById('scr-arena');
-    let d = this.drawerEl;
-    if (!this.manual || this.phase !== 'setup') { d?.remove(); this.drawerEl = null; return; }
-    if (!d) {
-      d = this.drawerEl = document.createElement('div'); d.className = 'sg-drawer'; host.appendChild(d);
-      this.groupsOpen = { off: true };
-      d.onclick = (e) => {
-        if (e.target.closest('.sg-tab')) { fx.tap(); d.classList.toggle('open'); return; }
-        const h = e.target.closest('[data-grp]'); if (h) { fx.tick(); this.groupsOpen[h.dataset.grp] = !this.groupsOpen[h.dataset.grp]; return this._drawer(); }
-        const r = e.target.closest('[data-pid]'); if (!r || !this.stock[r.dataset.pid]) return;
-        fx.tick(); this.pick = r.dataset.pid; this.sel = null;
-        d.classList.remove('open'); this._drawer();
-        this.hud.toast(`${BY_ID[this.pick].name} : touche une case libre de ton camp`, 1300);
-      };
-    }
-    if (open != null) d.classList.toggle('open', open);
-    const A = ARMY[this.setupSide], style = this.opts.pieceStyle;
+  // Placement à la main : un menu s'ouvre sur la case touchée avec les figurines qui restent à poser
+  _drawer() { if (!this.manual || this.phase !== 'setup') this._closePick(); }
+  _closePick() { this.pickEl?.remove(); this.pickEl = null; }
+  _openPick(i) {
+    this._closePick();
+    const p = this.board[i], host = document.getElementById('scr-arena'), side = this.setupSide;
+    const A = ARMY[side], style = this.opts.pieceStyle;
     this.thumbs ||= {};
-    const img = (id) => (this.thumbs[id + this.setupSide] ||= portrait(id, { ...A, side: this.setupSide, style }, 72).toDataURL());
-    const GROUPS = [
-      ['off', '🎖️ Officiers et sous-officiers', ['general', 'colonel', 'ltcolonel', 'commandant', 'capitaine', 'lieutenant', 'souslieutenant', 'adjudantchef', 'adjudant', 'sergent', 'caporal']],
-      ['tr', '🪖 Troupes', ['corpsfranc', 'sapeur', 'parachutiste', 'espion']],
-      ['obj', '🚩 Drapeau et plan secret', ['drapeau', 'plan']],
-      ['exp', '💣 Mines et bombes', ['mine', 'bomberet', 'v1']],
-      ['mat', '✈️ Aviation et matériel', ['bombardier', 'dca', 'barrage', 'citerne']],
-    ];
+    const img = (id) => this.opts.thumbs?.(id, side) || (this.thumbs[id + side] ||= portrait(id, { ...A, side, style }, 72).toDataURL());
+    const ORDER = ['general', 'colonel', 'ltcolonel', 'commandant', 'capitaine', 'lieutenant', 'souslieutenant', 'adjudantchef', 'adjudant', 'sergent', 'caporal',
+      'parachutiste', 'sapeur', 'corpsfranc', 'espion', 'drapeau', 'plan', 'mine', 'bomberet', 'v1', 'bombardier', 'dca', 'barrage', 'citerne'];
+    const list = ORDER.filter((id) => this.stock[id] > 0);
     const left = Object.values(this.stock).reduce((a, b) => a + b, 0);
-    let h = `<button class="sg-tab"><span>${d.classList.contains('open') ? '▶' : '◀'}</span><b>Réserve</b><i>${left}</i></button><div class="sg-panel"><div class="sg-head">Touche une vignette, puis une case de ton camp</div>`;
-    for (const [k, title, ids] of GROUPS) {
-      const list = ids.filter((id) => this.stock[id] != null);
-      if (!list.length) continue;
-      const n = list.reduce((a, id) => a + this.stock[id], 0);
-      h += `<div class="sg-grp ${this.groupsOpen[k] ? 'on' : ''}"><button class="sg-gh" data-grp="${k}"><span>${title}</span><i>${n}</i><em>${this.groupsOpen[k] ? '▾' : '▸'}</em></button>`;
-      if (this.groupsOpen[k]) h += '<div class="sg-items">' + list.map((id) => {
-        const P = BY_ID[id], c = this.stock[id];
-        return `<button class="sg-it ${c ? '' : 'done'} ${this.pick === id ? 'sel' : ''}" data-pid="${id}"><img src="${img(id)}" alt="">${P.kind === 'fight' ? `<u>${P.r}</u>` : ''}<span>${P.name}<small>${HELP[id] || ''}</small></span><i>×${c}</i></button>`;
-      }).join('') + '</div>';
-      h += '</div>';
-    }
-    d.innerHTML = h + '</div>';
+    let h = `<div class="sg-pk-head"><b>${p ? BY_ID[p.id].name : 'Que poser ici ?'}</b><small>${left} à poser</small><button class="sg-pk-x" data-x aria-label="Fermer">✕</button></div>`;
+    if (p) h += `<div class="sg-pk-acts"><button data-act="move">🔁 Déplacer</button><button data-act="remove">↩️ Retirer</button></div>${list.length ? '<div class="sg-pk-sub">ou remplacer par :</div>' : ''}`;
+    h += `<div class="sg-pk-grid">${list.map((id) => { const P = BY_ID[id]; return `<button data-pid="${id}" title="${P.name}${HELP[id] ? ' : ' + HELP[id] : ''}"><img src="${img(id)}" alt="">${P.kind === 'fight' ? `<u>${P.r}</u>` : ''}<i>×${this.stock[id]}</i><span>${P.name}</span></button>`; }).join('')}</div>`;
+    const el = this.pickEl = document.createElement('div'); el.className = 'sg-pick'; el.innerHTML = h; host.appendChild(el);
+    // à côté de la case touchée sur grand écran ; en bas de l'écran sur téléphone
+    if (window.innerWidth >= 700 && this.lastTap) {
+      const r = host.getBoundingClientRect(), t = this.lastTap, w = el.offsetWidth, hh = el.offsetHeight;
+      let x = t.x - r.left + 24; if (x + w > r.width - 8) x = t.x - r.left - w - 24;
+      el.style.left = `${Math.max(8, Math.min(r.width - w - 8, x))}px`;
+      el.style.top = `${Math.max(8, Math.min(r.height - hh - 8, t.y - r.top - hh / 2))}px`;
+    } else el.classList.add('sheet');
+    el.onpointerdown = (e) => e.stopPropagation();
+    el.onclick = (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.x != null) { fx.tap(); this.sel = null; return this._closePick(); }
+      if (b.dataset.act === 'remove') { fx.tick(); this.stock[p.id]++; this.board[i] = null; }
+      else if (b.dataset.act === 'move') { fx.tick(); this.moveFrom = i; this._closePick(); this.hud.toast(`${BY_ID[p.id].name} : touche la case où la mettre`, 1500); return; }
+      else if (b.dataset.pid) {
+        if (p) this.stock[p.id]++;
+        this.board[i] = this._piece(side, b.dataset.pid); this.stock[b.dataset.pid]--; fx.cushion(0.5);
+      }
+      this.sel = null; this._closePick(); this._setupCtl();
+    };
   }
 
   _ready() {
-    this.hud.controls(null); this.sel = null; this.pick = null; this.drawerEl?.remove(); this.drawerEl = null;
+    this.hud.controls(null); this.sel = null; this.pick = null; this.moveFrom = null; this._closePick();
     if (this.online) {
       const pieces = []; for (let i = 0; i < this.G.N; i++) if (this.board[i]?.side === this.me) pieces.push({ i, id: this.board[i].id });
       this.opts.net.send({ t: 'setup', pieces }); this.myReady = true;
@@ -265,6 +277,7 @@ export class Stratego {
   }
 
   _tap(e) {
+    this.lastTap = { x: e.clientX, y: e.clientY };
     if (!this.running || this.paused || this.over || !this.G) return;
     if (this.phase === 'pass') { fx.tap(); const f = this.passThen; this.passThen = null; f?.(); return; }
     if (this._busy()) return;
@@ -292,22 +305,13 @@ export class Stratego {
     this._ctl();
   }
   _manualTap(i) {
-    if (this.drawerEl?.classList.contains('open')) { this.drawerEl.classList.remove('open'); return this._drawer(); }
+    if (this.pickEl) { this._closePick(); this.sel = null; return; } // toucher ailleurs ferme le menu
     if (!this._ownCells().includes(i)) return;
-    const p = this.board[i];
-    if (this.pick) {
-      if (p) { // on remplace : l'ancienne retourne dans la réserve
-        this.stock[p.id]++;
-      }
-      this.board[i] = this._piece(this.setupSide, this.pick); this.stock[this.pick]--; fx.cushion(0.5);
-      if (!this.stock[this.pick]) { this.pick = null; if (Object.values(this.stock).some((n) => n)) this.drawerEl?.classList.add('open'); }
-    } else if (this.sel != null) {
-      if (this.sel === i) { this.stock[p.id]++; this.board[i] = null; fx.tick(); this.hud.toast('Vignette remise dans la réserve', 900); }
-      else { const a = this.board[this.sel]; this.board[this.sel] = p; this.board[i] = a; fx.cushion(0.5); }
-      this.sel = null;
-    } else if (p) { this.sel = i; fx.tick(); this.hud.toast(`${BY_ID[p.id].name} : touche une case pour la déplacer, ou encore elle pour la retirer`, 1500); }
-    else { this.drawerEl?.classList.add('open'); }
-    this._drawer(); this._setupCtl();
+    if (this.moveFrom != null) { // déplacer (ou échanger) la figurine choisie
+      const a = this.board[this.moveFrom]; this.board[this.moveFrom] = this.board[i]; this.board[i] = a;
+      this.moveFrom = null; this.sel = null; fx.cushion(0.5); return;
+    }
+    this.sel = i; fx.tick(); this._openPick(i);
   }
   // un pas normal est préféré à un parachutage sur la même case
   _pick(from, to) {
@@ -539,8 +543,8 @@ export class Stratego {
     const dt = Math.min(0.05, (now - this.lastT) / 1000); this.lastT = now;
     if (!this.paused) {
       this.t += dt;
-      if (this.anim) { this.anim.t += dt / (this.anim.drop ? 0.6 : 0.22); if (this.anim.t >= 1) { const f = this.anim.then; this.anim = null; f(); } }
-      if (this.combat) { this.combat.t += dt; if (this.combat.t > 1.7) this._resolveCombat(); }
+      if (this.anim) { this.anim.t += dt / (this.anim.drop ? 0.9 : this.anim.slow ? 0.55 : 0.22); if (this.anim.t >= 1) { const f = this.anim.then; this.anim = null; f(); } }
+      if (this.combat) { if (!this.combat.hold) this.combat.t += dt; if (this.combat.t > 1.7) this._resolveCombat(); }
       if (this.blast) { this.blast.t += dt; if (this.blast.t > 1.3) this._resolveBlast(); }
     }
     try { this._render(); } catch (e) { /* on redessine à la prochaine image */ }
