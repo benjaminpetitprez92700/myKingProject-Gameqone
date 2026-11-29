@@ -64,12 +64,12 @@ export class Stratego {
   _init(mode) {
     this.G = geom(mode);
     this.board = new Array(this.G.N).fill(null);
-    this.hist = []; this.lost = [[], []]; this.raids = [Infinity, Infinity];
+    this.hist = []; this.lost = [[], []]; this.raids = [Infinity, Infinity]; this.noFuel = [false, false];
     this.total = army(mode).length;
     this.resize();
   }
   _piece(side, id) { return { side, id, revealed: false, moved: false, dropped: false }; }
-  get st() { return { board: this.board, hist: this.hist, raids: this.raids }; }
+  get st() { return { board: this.board, hist: this.hist, raids: this.raids, noFuel: this.noFuel }; }
   stop() { this._closePick?.(); this.chooseEl?.remove(); this.chooseEl = null; this.running = false; window.removeEventListener('resize', this._onResize); this.hud.controls(null); this.opts?.net?.close(); }
   setPaused(p) { this.paused = p; }
 
@@ -390,7 +390,12 @@ export class Stratego {
   }
 
   _kill(i) { const p = this.board[i]; if (!p) return; this.board[i] = null; this.lost[p.side].push(p.id); if (p.id === 'citerne') this._noFuel(p.side); }
-  _noFuel(side) { if (this.G.mode !== 'facile' && this.raids[side] > 1) { this.raids[side] = 1; this.hud.toast('⛽ Auto-citerne perdue : plus qu\'un bombardement possible !', 2200); } }
+  _noFuel(side) {
+    if (this.G.mode === 'facile' || this.noFuel[side]) return;
+    this.noFuel[side] = true;
+    for (const p of this.board) if (p && p.side === side && p.id === 'bombardier') p.raided = false; // chacun garde un dernier vol
+    this.hud.toast('⛽ Auto-citerne perdue : chaque bombardier ne peut plus attaquer qu\'une fois !', 2400);
+  }
 
   _resolveCombat() {
     const { a, d, res, from, to, raid: air } = this.combat;
@@ -399,7 +404,7 @@ export class Stratego {
     if (air) {
       if (res === 'win') { this._kill(to); fx.slam(); }
       else if (res === 'lose') { this._kill(from); fx.thud(0.8); }
-      if (this.raids[a.side] !== Infinity) this.raids[a.side]--;
+      if (this.noFuel[a.side]) a.raided = true;
     } else {
       if (res === 'win') { this._kill(to); this.board[to] = a; this.board[from] = null; }
       else if (res === 'lose') this._kill(from);
@@ -493,7 +498,7 @@ export class Stratego {
     let best = null;
     for (const m of this.acts) {
       const a = b[m.from]; let s = 0;
-      if (m.k === 'raid') s = exp(b[m.to], (id) => raidVal(a.id, id)) * 1.1 - (this.raids[me] !== Infinity ? 2 : 0);
+      if (m.k === 'raid') s = exp(b[m.to], (id) => raidVal(a.id, id)) * 1.1 - (this.noFuel[me] ? 2 : 0);
       else if (m.k === 'v1') {
         const path = v1Path(G, b, m.from); let v = -VALUE.v1;
         for (const i of path) { const t = b[i]; if (!t || t.side === me) continue; if (t.revealed && t.id === 'barrage') { v += 3; break; } v += t.revealed ? (['drapeau', 'plan'].includes(t.id) ? 0 : VALUE[t.id]) : 4; }

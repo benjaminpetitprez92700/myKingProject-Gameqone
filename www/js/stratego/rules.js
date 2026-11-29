@@ -136,7 +136,8 @@ export function actionsFrom(G, st, i) {
     }
   }
   // bombardier : frappe une vignette ennemie posée sur une case noire
-  if (id === 'bombardier' && st.raids[side] > 0) {
+  // sans auto-citerne : chaque bombardier ne peut plus frapper qu'une seule fois
+  if (id === 'bombardier' && !(st.noFuel?.[side] && p.raided)) {
     for (let j = 0; j < G.N; j++) {
       const t = b[j]; if (!t || t.side === side) continue;
       const [jx, jy] = xy(G, j); if (isDark(jx, jy)) out.push({ k: 'raid', from: i, to: j });

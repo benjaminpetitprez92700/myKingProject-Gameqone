@@ -816,7 +816,7 @@ export class Stratego3D extends Stratego {
       if (mv) now.push(`🚶 ${mv} case${mv > 1 ? 's' : ''} possible${mv > 1 ? 's' : ''} (points blancs)`);
       if (at) now.push(`⚔️ Peut attaquer ${at} ennemi${at > 1 ? 's' : ''} (cases rouges)`);
       if (acts.some((a) => a.k === 'drop')) now.push(p.id === 'parachutiste' ? '🪂 Peut sauter chez l\'ennemi (points bleus)' : '💣 Peut se poser chez l\'ennemi (points bleus)');
-      if (acts.some((a) => a.k === 'raid')) now.push(`✈️ Peut bombarder ${acts.filter((a) => a.k === 'raid').length} cible(s) (viseurs orange)${this.raids[p.side] !== Infinity ? ` · ${this.raids[p.side]} bombardement restant` : ''}`);
+      if (acts.some((a) => a.k === 'raid')) now.push(`✈️ Peut bombarder ${acts.filter((a) => a.k === 'raid').length} cible(s) (viseurs orange)${this.noFuel[p.side] ? ' · dernier vol (plus d\'auto-citerne)' : ''}`);
       if (acts.some((a) => a.k === 'v1')) now.push('🚀 Prête à tirer : touche « Lancer »');
     }
     const img = this.opts.thumbs?.(p.id, p.side);
