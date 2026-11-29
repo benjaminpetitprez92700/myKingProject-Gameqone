@@ -233,7 +233,7 @@ export class Stratego {
     const p = (s) => {
       const taken = obj.filter((o) => this.lost[s].includes(o)).length;
       const left = this.board.filter((x) => x && x.side === s).length;
-      return `<div class="sp ${this.turn === s && this.phase === 'play' ? 'on' : ''}"><b><i class="army-dot" style="background:${ARMY[s].main}"></i>${this.names[s]}</b><div class="balls"><span class="muted">${left} vignettes · ${'🎯'.repeat(obj.length - taken)}${'✖️'.repeat(taken)}</span></div></div>`;
+      return `<div class="sp ${this.turn === s && this.phase === 'play' ? 'on' : ''}"><b><i class="army-dot" style="background:${ARMY[s].main}"></i>${this.names[s]}</b><div class="balls"><span class="muted">${left} figurines · ${'🎯'.repeat(obj.length - taken)}${'✖️'.repeat(taken)}</span></div></div>`;
     };
     this.hud.setScore(p(0) + p(1));
   }
@@ -285,11 +285,12 @@ export class Stratego {
     if (this.phase === 'setup' && this.manual) return this._manualTap(i);
     if (this.phase === 'setup') {
       const p = this.board[i]; if (!p || p.side !== this.setupSide) return;
-      if (this.sel == null) { this.sel = i; fx.tick(); this.hud.toast(`${BY_ID[p.id].name}${HELP[p.id] ? ' : ' + HELP[p.id] : ''}`, 1100); }
+      if (this.sel == null) { this.sel = i; fx.tick(); }
       else { const a = this.board[this.sel]; this.board[this.sel] = p; this.board[i] = a; this.sel = null; fx.cushion(0.5); }
       return;
     }
-    if (!this._myTurn()) return;
+    this.inspect = null;
+    if (!this._myTurn()) { const q = this.board[i]; if (q && (q.side === this.viewer || q.revealed)) { this.sel = null; this.inspect = i; fx.tick(); } return; }
     if (this.paraFollow) {
       if (this.paraFollow.targets.includes(i)) this._paraDone(i);
       return;
@@ -299,9 +300,7 @@ export class Stratego {
     const p = this.board[i];
     if (p && p.side === this.turn) {
       this.sel = i; fx.tick();
-      const mine = this.acts.filter((x) => x.from === i);
-      this.hud.toast(`${BY_ID[p.id].name}${HELP[p.id] ? ' : ' + HELP[p.id] : ''}${mine.length ? '' : ' (ne peut pas bouger)'}`, 1100);
-    } else this.sel = null;
+    } else { this.sel = null; if (p && p.revealed) { this.inspect = i; fx.tick(); } }
     this._ctl();
   }
   _manualTap(i) {

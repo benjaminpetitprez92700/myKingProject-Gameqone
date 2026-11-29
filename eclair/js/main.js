@@ -5,6 +5,7 @@ import { portrait } from './stratego/art.js';
 import { hostGame, joinGame } from './net.js';
 import { guideHTML, pieceThumb } from './guide.js';
 import { playIntro } from './intro.js';
+import { startGameMusic, stopGameMusic, setGameMusicOn } from './march.js';
 import { fx, setPrefs, unlockAudio, audio } from './fx.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,6 +33,9 @@ $('myName').oninput = (e) => { S.name = e.target.value.trim(); save(); };
 $('p2Name').oninput = (e) => { S.p2 = e.target.value.trim(); save(); };
 $('setSound').checked = S.sound;
 $('setSound').onchange = (e) => { S.sound = e.target.checked; save(); applyPrefs(); fx.tap(); };
+// en partie : couper / remettre tout le son (musique et bruitages)
+function muteIcon() { $('btnMute').textContent = S.sound ? '🔊' : '🔇'; $('btnMute').classList.toggle('off', !S.sound); }
+$('btnMute').onclick = () => { S.sound = !S.sound; save(); applyPrefs(); setGameMusicOn(S.sound); $('setSound').checked = S.sound; muteIcon(); if (S.sound) fx.tap(); };
 const myName = () => S.name || 'Joueur';
 
 function renderStats() {
@@ -63,9 +67,7 @@ function show(id) { document.querySelectorAll('.screen').forEach((s) => s.classL
 let game = null, opts = null, toastTimer = 0;
 const hud = {
   setScore: (html) => {
-    const t = document.createElement('div'); t.innerHTML = html;
-    const sp = t.querySelectorAll('.sp');
-    $('score0').innerHTML = sp[0]?.outerHTML || ''; $('score1').innerHTML = sp[1]?.outerHTML || '';
+    $('scores').innerHTML = html;
   },
   setChip: (txt) => { $('arenaChip').textContent = txt; },
   toast: (txt, ms = 1400) => {
@@ -105,11 +107,12 @@ function startGame(o) {
   document.body.classList.toggle('view3d', G3);
   game = G3 ? new Stratego3D($('arena'), hud) : new Stratego($('arena'), hud);
   game.start(opts); window.__eg = game;
+  startGameMusic(); muteIcon();
   watchSize($('arena'));
 }
 function quit() {
   closeModal('mdPause'); closeModal('mdResult');
-  game?.stop(); game = null; hud.controls(null);
+  game?.stop(); game = null; hud.controls(null); stopGameMusic();
   show('scr-menu'); renderStats();
 }
 function pause() { if (!game) return; game.setPaused(true); openModal('mdPause'); }
@@ -140,6 +143,7 @@ $('btnVsAI').onclick = () => { fx.tap(); startGame({ mode: 'ai' }); };
 $('btnDuo').onclick = () => { fx.tap(); startGame({ mode: 'duo', p2: S.p2 || 'Joueur 2' }); };
 $('btnPause').onclick = () => { fx.tap(); pause(); };
 $('btnView').onclick = () => { fx.tap(); game?.resetView?.(); };
+$('btnReplay').onclick = () => { fx.tap(); if (!game?.replayLast?.()) hud.toast('Aucun combat à revoir pour l\'instant', 1500); };
 $('btnHelp').onclick = () => { fx.tap(); help(); };
 $('btnHelpPause').onclick = () => { fx.tap(); closeModal('mdPause'); rules(() => openModal('mdPause')); };
 $('btnResume').onclick = () => { fx.tap(); resume(); };

@@ -5,6 +5,7 @@ import { mergeGeometries } from '../../vendor/BufferGeometryUtils.js';
 import { Stratego, ARMY } from './game.js';
 import { playDuel } from './duel3d.js';
 import { fx } from '../fx.js';
+import { INFO } from './pieceinfo.js';
 import { W, BY_ID, xy, isCross, isDark, v1Path } from './rules.js';
 
 const V3 = THREE.Vector3;
@@ -404,9 +405,10 @@ export class Stratego3D extends Stratego {
     const ctlH = ctl?.classList.contains('show') ? ctl.offsetHeight + 12 : 0;
     if (land) {
       const side = Math.min(210, Math.max(140, this.vw * 0.14));
-      return { l: side, r: side, t: 10, b: Math.max(10, ctlH) };
+      return { l: side, r: 12, t: 58, b: Math.max(10, ctlH) };
     }
-    return { l: 6, r: 6, t: 64, b: Math.max(10, ctlH) };
+    const infoH = this.phase === 'play' || this.phase === 'setup' ? 118 : 10;
+    return { l: 6, r: 6, t: 150, b: Math.max(infoH, ctlH) };
   }
 
   resize() {
@@ -422,7 +424,7 @@ export class Stratego3D extends Stratego {
 
   stop() {
     super.stop();
-    this.launchEl?.remove(); this.launchEl = null; this._aiBanner(null); this.preview = null;
+    this.launchEl?.remove(); this.launchEl = null; this._aiBanner(null); this.preview = null; this.infoEl?.remove(); this.infoEl = null;
     this._clearModels();
     this.renderer?.dispose(); this.gl?.remove();
   }
@@ -711,7 +713,8 @@ export class Stratego3D extends Stratego {
       // fenêtre de combat : la partie attend qu'elle se ferme
       if (!c.duel && c.t >= 0.6) {
         c.duel = true; c.hold = true;
-        playDuel({ ...c, text: this._combatText({ ...c, t: 1 }).txt }, { style: this.opts.pieceStyle, names: this.names, mode: this.G.mode }, () => { c.hold = false; c.t = 1.71; this._aiBanner(null); });
+        this.lastDuel = { a: { id: c.a.id, side: c.a.side }, d: { id: c.d.id, side: c.d.side }, res: c.res, raid: c.raid, text: this._combatText({ ...c, t: 1 }).txt };
+        playDuel(this.lastDuel, { style: this.opts.pieceStyle, names: this.names, mode: this.G.mode }, () => { c.hold = false; c.t = 1.71; this._aiBanner(null); });
       }
     } else if (this.flyer) this.flyer.visible = false;
 
@@ -749,6 +752,44 @@ export class Stratego3D extends Stratego {
     if (this.phase === 'pass') return this._renderPass(g2);
     if (banner) this._drawBanner(g2, banner);
     this._launchBtn();
+    this._infoPanel();
+  }
+
+  // panneau fixe : qui est la figurine choisie et ce qu'elle peut faire
+  _infoPanel() {
+    const i = this.phase === 'play' || this.phase === 'setup' ? (this.sel ?? this.inspect) : null;
+    const p = i != null && !this.pickEl ? this.board[i] : null;
+    const show = p && !this.combat && !this.preview && (p.side === this.viewer || p.revealed || this.over);
+    const host = document.getElementById('scr-arena');
+    if (!this.infoEl) { this.infoEl = document.createElement('div'); this.infoEl.className = 'sg-info'; host.appendChild(this.infoEl); }
+    const el = this.infoEl;
+    el.classList.toggle('show', !!show);
+    if (!show) { this.infoKey = ''; return; }
+    const acts = this.phase === 'play' && p.side === this.turn && this._myTurn() ? this.acts.filter((a) => a.from === i) : [];
+    const key = `${i}|${p.id}|${p.side}|${this.phase}|${acts.length}|${this.turn}`;
+    if (key === this.infoKey) return;
+    this.infoKey = key;
+    const P = BY_ID[p.id], I = INFO[p.id] || {};
+    const mv = acts.filter((a) => a.k === 'move' && !this.board[a.to]).length, at = acts.filter((a) => a.k === 'move' && this.board[a.to]).length;
+    const now = [];
+    if (this.phase === 'setup') now.push('🔁 Touche une autre de tes figurines pour l\'échanger avec elle');
+    else if (p.side !== this.turn || !this._myTurn()) now.push(p.side === this.viewer ? '⏳ Ce n\'est pas ton tour' : '👁️ Figurine ennemie découverte');
+    else if (!acts.length) now.push('⛔ Ne peut rien faire pour l\'instant');
+    else {
+      if (mv) now.push(`🚶 ${mv} case${mv > 1 ? 's' : ''} possible${mv > 1 ? 's' : ''} (points blancs)`);
+      if (at) now.push(`⚔️ Peut attaquer ${at} ennemi${at > 1 ? 's' : ''} (cases rouges)`);
+      if (acts.some((a) => a.k === 'drop')) now.push(p.id === 'parachutiste' ? '🪂 Peut sauter chez l\'ennemi (points bleus)' : '💣 Peut se poser chez l\'ennemi (points bleus)');
+      if (acts.some((a) => a.k === 'raid')) now.push(`✈️ Peut bombarder ${acts.filter((a) => a.k === 'raid').length} cible(s) (viseurs orange)${this.raids[p.side] !== Infinity ? ` · ${this.raids[p.side]} bombardement restant` : ''}`);
+      if (acts.some((a) => a.k === 'v1')) now.push('🚀 Prête à tirer : touche « Lancer »');
+    }
+    const img = this.opts.thumbs?.(p.id, p.side);
+    el.innerHTML = `<div class="sgi-img">${img ? `<img src="${img}" alt="">` : ''}${P.kind === 'fight' ? `<u>${P.r}</u>` : ''}</div>
+      <div class="sgi-txt"><b>${P.name}${p.side !== this.viewer ? ' <em>ennemi</em>' : ''}</b>
+      <p class="now">${now.join('<br>')}</p>
+      <p>🚶 ${I.move || ''}</p><p>⭐ ${I.role || ''}</p></div>
+      <button class="sgi-x" aria-label="Fermer">✕</button>`;
+    el.querySelector('.sgi-x').onclick = (e) => { e.stopPropagation(); this.sel = null; this.inspect = null; this._ctl?.(); };
+    el.onpointerdown = (e) => e.stopPropagation();
   }
 
   _launchBtn() {
@@ -765,7 +806,14 @@ export class Stratego3D extends Stratego {
     this.launchEl.style.left = `${Math.round(x + 26)}px`; this.launchEl.style.top = `${Math.round(y - 22)}px`;
   }
 
-  _busy() { return super._busy() || !!this.preview; }
+  _busy() { return super._busy() || !!this.preview || !!this.replaying; }
+  // revoir le dernier combat (la partie attend pendant ce temps)
+  replayLast() {
+    if (!this.lastDuel || this.combat || this.replaying) return false;
+    this.replaying = true; const was = this.paused; this.paused = true;
+    playDuel(this.lastDuel, { style: this.opts.pieceStyle, names: this.names, mode: this.G.mode }, () => { this.replaying = false; this.paused = was; });
+    return true;
+  }
   _do(a, remote = false) {
     const other = remote || this._isAI(this.turn);
     if (!other || this.preview || a._shown || this.opts.aiAll) return this._doNow(a, remote, other);

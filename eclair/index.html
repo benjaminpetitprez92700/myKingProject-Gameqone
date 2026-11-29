@@ -61,17 +61,16 @@
 <!-- Partie -->
 <section class="screen game" id="scr-arena">
   <canvas id="arena"></canvas>
+  <div class="ec-turn"><div class="chip glass" id="arenaChip"></div></div>
   <div class="ec-side left">
     <div class="ec-btns">
       <button class="icon-btn glass" id="btnPause" aria-label="Pause">❚❚</button>
       <button class="icon-btn glass help-ingame" id="btnHelp" aria-label="Règles du jeu">?</button>
       <button class="icon-btn glass" id="btnView" aria-label="Recentrer la vue">🎥</button>
+      <button class="icon-btn glass" id="btnMute" aria-label="Couper le son">🔊</button>
+      <button class="icon-btn glass" id="btnReplay" aria-label="Revoir le dernier combat">⏪</button>
     </div>
-    <div class="ec-score" id="score0"></div>
-  </div>
-  <div class="ec-side right">
-    <div class="chip glass" id="arenaChip"></div>
-    <div class="ec-score" id="score1"></div>
+    <div class="ec-score" id="scores"></div>
   </div>
   <div class="toast" id="toast"></div>
   <div class="arena-controls" id="arenaControls"></div>
