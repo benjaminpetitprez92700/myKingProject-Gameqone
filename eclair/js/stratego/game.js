@@ -255,16 +255,11 @@ export class Stratego {
   _ctl() {
     if (this.phase !== 'play' || this.over || !this._myTurn()) return this.hud.controls(null);
     if (this.paraFollow) {
-      const el = this.hud.controls(`<div class="setup-ctl"><div class="setup-tip">🪂 Parachutiste au sol : attaque une vignette voisine (case rouge)</div><div class="setup-btns"><button class="sbtn shuffle" data-a="skip"><span>✋</span>Ne pas attaquer</button></div></div>`);
+      const el = this.hud.controls(`<div class="setup-ctl"><div class="setup-tip">🪂 Parachutiste au sol : attaque une figurine voisine (case rouge)</div><div class="setup-btns"><button class="sbtn shuffle" data-a="skip"><span>✋</span>Ne pas attaquer</button></div></div>`);
       el.onclick = (e) => { if (!e.target.closest('[data-a]')) return; fx.tap(); this._paraDone(-1); };
       return;
     }
-    const v = this.sel != null && this.acts.find((a) => a.k === 'v1' && a.from === this.sel);
-    if (v) {
-      const el = this.hud.controls(`<div class="setup-ctl"><div class="setup-tip">Elle file tout droit et détruit toute la colonne (sauf drapeau, plan… et derrière un barrage)</div><div class="setup-btns"><button class="sbtn ready" data-a="v1"><span>🚀</span>Lancer la bombe volante</button></div></div>`);
-      el.onclick = (e) => { if (!e.target.closest('[data-a]')) return; fx.tap(); this._do({ k: 'v1', from: v.from }); };
-      return;
-    }
+    // la bombe volante se lance avec le bouton « Lancer » affiché à côté d'elle sur le plateau
     this.hud.controls(null);
   }
 
@@ -544,7 +539,7 @@ export class Stratego {
       this.t += dt;
       if (this.anim) { this.anim.t += dt / (this.anim.drop ? 0.9 : this.anim.slow ? 0.55 : 0.22); if (this.anim.t >= 1) { const f = this.anim.then; this.anim = null; f(); } }
       if (this.combat) { if (!this.combat.hold) this.combat.t += dt; if (this.combat.t > 1.7) this._resolveCombat(); }
-      if (this.blast) { this.blast.t += dt; if (this.blast.t > (this.blast.dur || 1.3)) this._resolveBlast(); }
+      if (this.blast) { if (!this.blast.hold) this.blast.t += dt; if (this.blast.t > (this.blast.dur || 1.3)) this._resolveBlast(); }
     }
     try { this._render(); } catch (e) { /* on redessine à la prochaine image */ }
     requestAnimationFrame(this._loop);

@@ -3,7 +3,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { mergeGeometries } from '../../vendor/BufferGeometryUtils.js';
 import { Stratego, ARMY } from './game.js';
-import { playDuel } from './duel3d.js';
+import { playDuel, playBlast } from './duel3d.js';
 import { fx } from '../fx.js';
 import { INFO } from './pieceinfo.js';
 import { W, BY_ID, xy, isCross, isDark, v1Path } from './rules.js';
@@ -127,7 +127,8 @@ function plane(g, A, bare) {
     props.push(pr);
   }
 }
-function rocket(g, A, onRamp = true) {
+function rocket(g, A, bare = false) {
+  const onRamp = !bare;
   if (onRamp) {
     add(g, box(0.16, 0.025, 0.66), mat(DARKSTEEL, { m: 0.5 }), 0, 0.17, 0, -0.32, 0, 0);
     add(g, box(0.04, 0.24, 0.04), mat(DARKSTEEL), 0, 0.12, -0.24); add(g, box(0.04, 0.08, 0.04), mat(DARKSTEEL), 0, 0.06, 0.18);
@@ -424,7 +425,7 @@ export class Stratego3D extends Stratego {
 
   stop() {
     super.stop();
-    this.launchEl?.remove(); this.launchEl = null; this._aiBanner(null); this.preview = null; this.infoEl?.remove(); this.infoEl = null;
+    this.launchEl?.remove(); this.launchEl = null; this._aiBanner(null); this.preview = null; this.infoEl?.remove(); this.infoEl = null; if (this.finale?.flag) this.scene.remove(this.finale.flag); this.finale = null;
     this._clearModels();
     this.renderer?.dispose(); this.gl?.remove();
   }
@@ -714,15 +715,23 @@ export class Stratego3D extends Stratego {
       if (!c.duel && c.t >= 0.6) {
         c.duel = true; c.hold = true;
         this.lastDuel = { a: { id: c.a.id, side: c.a.side }, d: { id: c.d.id, side: c.d.side }, res: c.res, raid: c.raid, text: this._combatText({ ...c, t: 1 }).txt };
-        playDuel(this.lastDuel, { style: this.opts.pieceStyle, names: this.names, mode: this.G.mode, viewer: this.online ? this.me : this.duo ? this.lastDuel.a.side : 0 }, () => { c.hold = false; c.t = 1.71; this._aiBanner(null); });
+        playDuel(this.lastDuel, this._duelOpts(this.lastDuel.a.side), () => { c.hold = false; c.t = 1.71; this._aiBanner(null); });
       }
     } else if (this.flyer) this.flyer.visible = false;
 
     // bombe volante
     if (this.blast) {
       const bl = this.blast; bl.dur = 3.1;
+      if (!bl.popup) {
+        bl.popup = true; bl.hold = true;
+        const victims = bl.hit.map((i) => this.board[i]).filter(Boolean).map((q) => ({ id: q.id, side: q.side }));
+        const saved = bl.path.map((i) => this.board[i]).filter((q) => q && q.side !== bl.side && (q.id === 'drapeau' || q.id === 'plan')).map((q) => BY_ID[q.id].name);
+        const stopped = bl.hit.some((i) => this.board[i]?.id === 'barrage');
+        this.lastDuel = { blast: { side: bl.side, victims, saved, stopped } };
+        playBlast(this.lastDuel.blast, this._duelOpts(bl.side), () => { bl.hold = false; bl.t = Math.max(bl.t, 2.4); });
+      }
       const kk = Math.min(1, bl.t / 1.5);
-      if (!this.missile) { this.missile = new THREE.Group(); rocket(this.missile, ARMY[bl.side], false); this.scene.add(this.missile); }
+      if (!this.missile) { this.missile = new THREE.Group(); rocket(this.missile, ARMY[bl.side], true); this.scene.add(this.missile); }
       const pts = [bl.from, ...bl.path].map((i) => this._pos(i));
       const n = (pts.length - 1) * kk, j = Math.floor(n), fr = n - j, A = pts[j], B = pts[Math.min(j + 1, pts.length - 1)];
       this.missile.visible = true; this.missile.position.lerpVectors(A, B, fr); this.missile.position.y = 0.45;
@@ -755,6 +764,8 @@ export class Stratego3D extends Stratego {
       if (Math.random() < 0.6) this.fxs.push({ pos: this.missile.position.clone(), t: 0.25, size: 0.35 });
     } else if (this.missile) this.missile.visible = false;
 
+    if (this.finale) this._finale(dt);
+
     // ce qui n'est plus sur le plateau disparaît
     for (const [p, rec] of this.models) if (!seen.has(p)) { rec.g.parent?.remove(rec.g); this.models.delete(p); }
 
@@ -774,6 +785,8 @@ export class Stratego3D extends Stratego {
 
     // calques 2D : écran « passe le téléphone » et bandeau de combat
     if (this.phase === 'pass') return this._renderPass(g2);
+    if (this.finale) { const F = this.finale, me = this.online ? this.me : 0, good = this.duo || F.winner === me;
+      banner = { head: good ? '🏆 VICTOIRE !' : '💀 DÉFAITE…', txt: this.duo ? `${this.names[F.winner]} gagne la guerre !` : good ? 'Toute l\'armée ennemie est anéantie !' : `${this.names[F.winner]} a gagné la guerre`, k: Math.min(1, F.t / 0.4) }; }
     if (banner) this._drawBanner(g2, banner);
     this._launchBtn();
     this._infoPanel();
@@ -830,12 +843,64 @@ export class Stratego3D extends Stratego {
     this.launchEl.style.left = `${Math.round(x + 26)}px`; this.launchEl.style.top = `${Math.round(y - 22)}px`;
   }
 
+  _duelOpts(att = this.turn) { return { style: this.opts.pieceStyle, names: this.names, mode: this.G.mode, viewer: this.online ? this.me : this.duo ? att : 0 }; }
   _busy() { return super._busy() || !!this.preview || !!this.replaying; }
+  _end(winner, why) {
+    if (this.over) return;
+    const realEnd = this.hud.end;
+    this.hud = { ...this.hud, end: (r) => { this.pendingEnd = () => realEnd(r); if (!this.finale) { const f = this.pendingEnd; this.pendingEnd = null; f(); } } };
+    this.launchEl?.remove(); this.launchEl = null; this._aiBanner(null);
+    super._end(winner, why);
+    this.finale = { t: 0, winner, fl: new Map(), order: null };
+  }
+  // tous les ennemis sautent un à un, l'armée gagnante fête la victoire, grand drapeau et feu d'artifice
+  _finale(dt) {
+    const F = this.finale; F.t += dt;
+    const G = this.G, loser = 1 - F.winner;
+    if (!F.order) {
+      F.order = [];
+      for (let i = 0; i < G.N; i++) { const p = this.board[i]; if (p && p.side === loser) F.order.push(i); }
+      F.order.sort(() => Math.random() - 0.5);
+      F.flag = buildModel('drapeau', F.winner, true, this.opts.pieceStyle); F.flag.traverse((o) => { if (o.isSprite) o.visible = false; });
+      F.flag.scale.setScalar(4.5); F.flag.position.set(0, -4, 0); this.scene.add(F.flag);
+      this.T.zoom = 0.9;
+    }
+    this.T.yaw += dt * 0.22; // la caméra tourne doucement autour du plateau
+    const span = 2.6, step = span / Math.max(1, F.order.length);
+    F.order.forEach((i, k) => {
+      const t0 = 0.5 + k * step; if (!this.board[i] || F.t < t0 || F.fl.has(i)) return;
+      F.fl.set(i, { t0, v: new V3((Math.random() - 0.5) * 2.5, 3.5 + Math.random() * 2, (Math.random() - 0.5) * 2.5), spin: (Math.random() - 0.5) * 14 });
+      this._boom(i, 1.0); if (k % 3 === 0) fx.slam();
+    });
+    for (const [i, f] of F.fl) {
+      const g = this.models.get(this.board[i])?.g; if (!g) continue;
+      const w = F.t - f.t0, base = this._pos(i);
+      g.position.set(base.x + f.v.x * w, Math.max(0, f.v.y * w - 4.9 * w * w), base.z + f.v.z * w);
+      g.rotation.z = f.spin * w; g.rotation.x = f.spin * w * 0.4;
+      if (w > 1.2) g.scale.setScalar(Math.max(0.01, 1 - (w - 1.2) * 2));
+      if (w > 1.7) g.visible = false;
+    }
+    for (let i = 0; i < G.N; i++) { // l'armée gagnante saute de joie
+      const p = this.board[i]; if (!p || p.side !== F.winner) continue;
+      const g = this.models.get(p)?.g; if (!g) continue;
+      g.position.y = Math.abs(Math.sin((F.t + (i * 0.37) % 1) * 7)) * 0.22 * Math.min(1, F.t / 0.6);
+    }
+    const k = Math.min(1, Math.max(0, (F.t - 1.2) / 1.4)); F.flag.position.y = -4 + (1 - Math.pow(1 - k, 3)) * 4;
+    const cl = F.flag.userData.cloth; if (cl) { const pa = cl.geometry.attributes.position; for (let v = 0; v < pa.count; v++) { const x = pa.getX(v) + 0.2; pa.setZ(v, Math.sin(x * 14 - F.t * 6) * 0.035 * x * 3); } pa.needsUpdate = true; }
+    if (k > 0 && !F.fw) { F.fw = true; fx.win?.(); }
+    if (F.fw && F.t - (F.lastFw || 0) > 0.3) {
+      F.lastFw = F.t; const pos = new V3((Math.random() - 0.5) * 10, 3.5 + Math.random() * 2.5, (Math.random() - 0.5) * 7);
+      this.fxs.push({ pos, t: 0, size: 2.2 }); for (let n = 0; n < 6; n++) this.fxs.push({ pos: pos.clone().add(new V3((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2)), t: 0.2, size: 0.8 });
+    }
+    if (F.t > 6.2 && this.pendingEnd) { const f = this.pendingEnd; this.pendingEnd = null; f(); }
+  }
   // revoir le dernier combat (la partie attend pendant ce temps)
   replayLast() {
     if (!this.lastDuel || this.combat || this.replaying) return false;
     this.replaying = true; const was = this.paused; this.paused = true;
-    playDuel(this.lastDuel, { style: this.opts.pieceStyle, names: this.names, mode: this.G.mode, viewer: this.online ? this.me : this.duo ? this.lastDuel.a.side : 0 }, () => { this.replaying = false; this.paused = was; });
+    const done = () => { this.replaying = false; this.paused = was; };
+    if (this.lastDuel.blast) playBlast(this.lastDuel.blast, this._duelOpts(this.lastDuel.blast.side), done);
+    else playDuel(this.lastDuel, this._duelOpts(this.lastDuel.a.side), done);
     return true;
   }
   _do(a, remote = false) {
