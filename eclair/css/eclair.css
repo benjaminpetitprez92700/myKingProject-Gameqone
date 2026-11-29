@@ -280,3 +280,9 @@ body.eclair .setup-btns .sbtn { flex: 1 1 0; min-width: 0; font-size: .9rem; }
   #scores { width: min(200px, 52vw); }
   #scores .sp { text-align: left; }
 }
+.duel-flash { position: absolute; inset: 0; background: #fff6dc; opacity: 0; pointer-events: none; }
+.duel-stamp { position: absolute; left: 50%; top: 18%; transform: translateX(-50%) rotate(-8deg) scale(2.2); opacity: 0; pointer-events: none;
+  font-weight: 900; font-size: clamp(1.6rem, 6vw, 2.6rem); letter-spacing: 4px; padding: 4px 18px; border: 5px solid currentColor; border-radius: 12px; text-shadow: 0 3px 0 rgba(0,0,0,.6); background: rgba(0,0,0,.25); }
+.duel-stamp.on { animation: stampIn .35s cubic-bezier(.3,1.6,.5,1) forwards; }
+.duel-stamp.g { color: #3ddc84; } .duel-stamp.b { color: #ff5a4f; } .duel-stamp.n { color: #ffd34d; }
+@keyframes stampIn { to { opacity: 1; transform: translateX(-50%) rotate(-8deg) scale(1); } }

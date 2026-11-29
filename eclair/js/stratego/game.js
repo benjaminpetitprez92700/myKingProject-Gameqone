@@ -544,7 +544,7 @@ export class Stratego {
       this.t += dt;
       if (this.anim) { this.anim.t += dt / (this.anim.drop ? 0.9 : this.anim.slow ? 0.55 : 0.22); if (this.anim.t >= 1) { const f = this.anim.then; this.anim = null; f(); } }
       if (this.combat) { if (!this.combat.hold) this.combat.t += dt; if (this.combat.t > 1.7) this._resolveCombat(); }
-      if (this.blast) { this.blast.t += dt; if (this.blast.t > 1.3) this._resolveBlast(); }
+      if (this.blast) { this.blast.t += dt; if (this.blast.t > (this.blast.dur || 1.3)) this._resolveBlast(); }
     }
     try { this._render(); } catch (e) { /* on redessine à la prochaine image */ }
     requestAnimationFrame(this._loop);

@@ -714,20 +714,44 @@ export class Stratego3D extends Stratego {
       if (!c.duel && c.t >= 0.6) {
         c.duel = true; c.hold = true;
         this.lastDuel = { a: { id: c.a.id, side: c.a.side }, d: { id: c.d.id, side: c.d.side }, res: c.res, raid: c.raid, text: this._combatText({ ...c, t: 1 }).txt };
-        playDuel(this.lastDuel, { style: this.opts.pieceStyle, names: this.names, mode: this.G.mode }, () => { c.hold = false; c.t = 1.71; this._aiBanner(null); });
+        playDuel(this.lastDuel, { style: this.opts.pieceStyle, names: this.names, mode: this.G.mode, viewer: this.online ? this.me : this.duo ? this.lastDuel.a.side : 0 }, () => { c.hold = false; c.t = 1.71; this._aiBanner(null); });
       }
     } else if (this.flyer) this.flyer.visible = false;
 
     // bombe volante
     if (this.blast) {
-      const bl = this.blast, kk = Math.min(1, bl.t / 0.8);
+      const bl = this.blast; bl.dur = 3.1;
+      const kk = Math.min(1, bl.t / 1.5);
       if (!this.missile) { this.missile = new THREE.Group(); rocket(this.missile, ARMY[bl.side], false); this.scene.add(this.missile); }
       const pts = [bl.from, ...bl.path].map((i) => this._pos(i));
       const n = (pts.length - 1) * kk, j = Math.floor(n), fr = n - j, A = pts[j], B = pts[Math.min(j + 1, pts.length - 1)];
       this.missile.visible = true; this.missile.position.lerpVectors(A, B, fr); this.missile.position.y = 0.45;
       const last = pts[pts.length - 1]; this.missile.lookAt(last.x, 0.45, last.z);
       bl.boomed ||= new Set();
-      for (const i of bl.hit) { const hp = this._pos(i); if (!bl.boomed.has(i) && hp.distanceTo(pts[0]) <= this.missile.position.distanceTo(new V3(pts[0].x, 0.45, pts[0].z)) + 0.1) { bl.boomed.add(i); this._boom(i, 1.1); } }
+      bl.flung ||= new Map(); bl.names ||= [];
+      for (const i of bl.hit) {
+        const hp = this._pos(i);
+        if (!bl.boomed.has(i) && hp.distanceTo(pts[0]) <= this.missile.position.distanceTo(new V3(pts[0].x, 0.45, pts[0].z)) + 0.1) {
+          bl.boomed.add(i); this._boom(i, 1.3); fx.slam();
+          const q = this.board[i];
+          if (q) { bl.names.push(BY_ID[q.id].name); q.revealed = true; bl.flung.set(i, { t0: bl.t, v: new V3((Math.random() - 0.5) * 2.4, 3.6 + Math.random() * 1.6, (Math.random() - 0.5) * 2.4), spin: (Math.random() - 0.5) * 14 }); }
+        }
+      }
+      // chaque figurine touchée se dévoile un instant, puis est soufflée par l'explosion
+      for (const [i, f] of bl.flung) {
+        const g = this.models.get(this.board[i])?.g; if (!g) continue;
+        const u = bl.t - f.t0, base = this._pos(i);
+        if (u < 0.4) { g.position.y = Math.sin(u / 0.4 * Math.PI / 2) * 0.35; g.rotation.z = Math.sin(u * 40) * 0.05; }
+        else {
+          const w = u - 0.4;
+          g.position.set(base.x + f.v.x * w, Math.max(0, 0.35 + f.v.y * w - 4.9 * w * w), base.z + f.v.z * w);
+          g.rotation.z = f.spin * w; g.rotation.x = f.spin * w * 0.4;
+          if (w < 0.05) this.fxs.push({ pos: g.position.clone(), t: 0.3, size: 0.7 });
+        }
+        if (u > 1.5) g.scale.setScalar(Math.max(0.01, 1 - (u - 1.5) * 2.5));
+      }
+      if (bl.names.length) banner = { head: '🚀 Bombe volante', txt: `💥 Détruit${bl.names.length > 1 ? 's' : ''} : ${bl.names.join(', ')}`, k: 1 };
+      else if (bl.t > 1.5 && !bl.hit.length) banner = { head: '🚀 Bombe volante', txt: 'Elle n\'a rien touché', k: 1 };
       if (Math.random() < 0.6) this.fxs.push({ pos: this.missile.position.clone(), t: 0.25, size: 0.35 });
     } else if (this.missile) this.missile.visible = false;
 
@@ -811,7 +835,7 @@ export class Stratego3D extends Stratego {
   replayLast() {
     if (!this.lastDuel || this.combat || this.replaying) return false;
     this.replaying = true; const was = this.paused; this.paused = true;
-    playDuel(this.lastDuel, { style: this.opts.pieceStyle, names: this.names, mode: this.G.mode }, () => { this.replaying = false; this.paused = was; });
+    playDuel(this.lastDuel, { style: this.opts.pieceStyle, names: this.names, mode: this.G.mode, viewer: this.online ? this.me : this.duo ? this.lastDuel.a.side : 0 }, () => { this.replaying = false; this.paused = was; });
     return true;
   }
   _do(a, remote = false) {
