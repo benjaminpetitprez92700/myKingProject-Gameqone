@@ -13,8 +13,56 @@ const DIR4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 // S = { G, board, lost, noFuel, acts, turn, hist, noise }
 export function chooseMove(S) {
+  const list = scoreMoves(S);
+  if (!list.length) return null;
+  if (!(S.depth ?? S.feat?.depth)) return list[0].m;
+  // niveau Expert : pour les meilleurs coups, on regarde la riposte la plus dangereuse de l'adversaire
+  const { G, board: b } = S, me = S.turn, foe = 1 - me;
+  let best = null;
+  const F = { ...LEVELS.difficile, ...(S.feat || {}) };
+  for (const { m, s } of list.slice(0, F.top || 8)) {
+    const undo = apply(b, m);
+    if (!undo) { if (!best || s > best.s) best = { m, s }; continue; }
+    const acts = S.allActions(G, { board: b, hist: S.hist, raids: [Infinity, Infinity], noFuel: S.noFuel }, foe);
+    // l'adversaire ne voit que nos figurines révélées : on prend le pire cas sur ce qu'il peut attaquer
+    let worst = 0;
+    for (const a of acts) {
+      if (a.k !== 'move' || !b[a.to] || b[a.to].side !== me) continue;
+      const t = b[a.to], att = b[a.from];
+      const known = att.revealed ? [[att.id, 1]] : null;
+      const loss = known ? (fight(att.id, t.id) === 'win' ? VALUE[t.id] : 0) : (t.revealed ? VALUE[t.id] * 0.35 : VALUE[t.id] * 0.15);
+      worst = Math.max(worst, loss);
+    }
+    undo();
+    const v = s - worst * (F.look ?? 0.7);
+    if (!best || v > best.s) best = { m, s: v };
+  }
+  return best.m;
+}
+
+// joue un coup « sûr » (déplacement ou attaque au résultat connu) pour regarder la suite, puis le défait
+function apply(b, m) {
+  if (m.k !== 'move') return null;
+  const a = b[m.from], t = b[m.to];
+  if (!t) { b[m.to] = a; b[m.from] = null; return () => { b[m.from] = a; b[m.to] = null; }; }
+  if (!t.revealed) return null;
+  const r = fight(a.id, t.id);
+  if (r === 'win') { b[m.to] = a; b[m.from] = null; }
+  else if (r === 'lose') b[m.from] = null; else { b[m.from] = null; b[m.to] = null; }
+  return () => { b[m.from] = a; b[m.to] = t; };
+}
+
+// compétences par niveau : les petits niveaux « oublient » certaines réflexions
+export const LEVELS = {
+  facile: { noise: 5, risk: 0.2, pull: 0, priors: false, defend: false, recon: 0 },
+  moyen: { noise: 1.6, risk: 0.6, pull: 0.6, priors: false, defend: false, recon: 0.6 },
+  difficile: { noise: 0.3, risk: 1, pull: 1, priors: true, defend: true, recon: 1.2 },
+  expert: { noise: 0.05, risk: 1, pull: 1, priors: true, defend: true, recon: 1.2, depth: 1 },
+};
+export function scoreMoves(S) {
+  const F = { ...LEVELS.difficile, ...(S.feat || {}) };
   const { G, board: b, lost, acts } = S, me = S.turn, foe = 1 - me, dir = me === 0 ? -1 : 1;
-  if (!acts.length) return null;
+  if (!acts.length) return [];
   const objs = objectives(G.mode);
   const lastObj = objs.filter((o) => !lost[foe].includes(o)).length; // objectifs ennemis restants
 
@@ -35,7 +83,7 @@ export function chooseMove(S) {
     const row = backRow(xy(G, i)[1]), dark = isDark(...xy(G, i));
     const w = ids.map((id) => {
       let k = pool[id];
-      if (!t.moved) { // immobile depuis le début : plus souvent drapeau, plan, mines, matériel ; au fond surtout
+      if (!t.moved && F.priors) { // immobile depuis le début : plus souvent drapeau, plan, mines, matériel ; au fond surtout
         if (['drapeau', 'plan'].includes(id)) k *= row === 0 ? (dark ? 1.2 : 3) : 0.25;
         if (['mine'].includes(id)) k *= row <= 1 ? 1.8 : 0.8;
         if (['bombardier', 'citerne'].includes(id)) k *= row <= 1 ? 1.5 : 0.5;
@@ -82,7 +130,7 @@ export function chooseMove(S) {
   for (let i = 0; i < G.N; i++) { const p = b[i]; if (!p) continue; if (p.side === me && objs.includes(p.id)) myObj.push(i); if (p.side === foe) foePos.push(i); }
   const dist = (i, j) => { const [a, c] = xy(G, i), [d, e] = xy(G, j); return Math.abs(a - d) + Math.abs(c - e); };
   // ennemis qui approchent de mon drapeau / plan : à éliminer en priorité
-  const intruders = foePos.filter((i) => b[i].moved && myObj.some((o) => dist(i, o) <= 3));
+  const intruders = F.defend ? foePos.filter((i) => b[i].moved && myObj.some((o) => dist(i, o) <= 3)) : [];
   // attrait d'une case pour une figurine : la meilleure cible qu'elle peut aller battre
   const pull = (id, at) => {
     if (!isFighter(id)) return 0;
@@ -101,7 +149,7 @@ export function chooseMove(S) {
   };
 
   const last = [...S.hist].reverse().find((h) => h.side === me);
-  let best = null;
+  const out = [];
   for (const m of acts) {
     const a = b[m.from]; let s = 0;
     if (m.k === 'raid') {
@@ -137,8 +185,8 @@ export function chooseMove(S) {
         let after = 0;
         for (const [id, pr] of guess(m.to)) if (fight(a.id, id) === 'win') { const keep = b[m.to]; b[m.to] = null; after += pr * risk(m.to, a.id, true); b[m.to] = keep; }
         b[m.from] = a;
-        s = exp(m.to, (id) => groundVal(a.id, id)) - after + wasRisk * 0.8;
-        if (!b[m.to].revealed && VALUE[a.id] <= 4.5) s += 1.2; // reconnaissance avec une petite pièce
+        s = exp(m.to, (id) => groundVal(a.id, id)) - after * F.risk + wasRisk * 0.8 * F.risk;
+        if (!b[m.to].revealed && VALUE[a.id] <= 4.5) s += F.recon; // reconnaissance avec une petite pièce
         if (intruders.includes(m.to)) s += 4;
         if (a.id === 'espion' && b[m.to].revealed && b[m.to].id === 'general') s += 20;
       } else {
@@ -146,7 +194,7 @@ export function chooseMove(S) {
         const nowRisk = risk(m.to, a.id, a.revealed || Math.max(Math.abs(ty - fy), Math.abs(xy(G, m.to)[0] - xy(G, m.from)[0])) > 1);
         const gain = pull(a.id, m.to) - pull(a.id, m.from);
         b[m.from] = a; b[m.to] = null;
-        s = (wasRisk - nowRisk) + gain * 2.2 + (ty - fy) * dir * (isFighter(a.id) && VALUE[a.id] <= 9 ? 0.18 : 0.04);
+        s = (wasRisk - nowRisk) * F.risk + gain * 2.2 * F.pull + (ty - fy) * dir * (isFighter(a.id) && VALUE[a.id] <= 9 ? 0.18 : 0.04);
         if (objs.includes(a.id)) s -= 2.5; // le drapeau et le plan restent cachés
         if (['dca', 'barrage', 'citerne'].includes(a.id)) s -= 0.6;
         if (a.id === 'general' && !intruders.length) s -= 0.4;
@@ -155,8 +203,8 @@ export function chooseMove(S) {
       }
       if (last && last.from === m.to && last.to === m.from) s -= 0.8; // pas d'allers-retours
     }
-    s += (Math.random() - 0.5) * (S.noise ?? 0.3);
-    if (!best || s > best.s) best = { m, s };
+    s += (Math.random() - 0.5) * (S.noise ?? F.noise);
+    out.push({ m, s });
   }
-  return best.m;
+  return out.sort((x, y) => y.s - x.s);
 }

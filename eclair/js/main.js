@@ -12,7 +12,7 @@ const $ = (id) => document.getElementById(id);
 const KEY = 'guerre-eclair';
 
 // ---------- Réglages (dans le navigateur) ----------
-const DEF = { name: '', p2: '', rules: 'complet', place: 'auto', style: 'france', level: 'moyen', view: '3d', sound: true, tuto: false, stats: { ai: { w: 0, l: 0 }, duo: 0, online: { w: 0, l: 0 } } };
+const DEF = { name: '', p2: '', rules: 'complet', place: 'auto', style: 'france', level: 'difficile', view: '3d', sound: true, tuto: false, stats: { ai: { w: 0, l: 0 }, duo: 0, online: { w: 0, l: 0 } } };
 let S;
 try { S = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { S = { ...DEF }; }
 S.stats = { ...DEF.stats, ...S.stats };
@@ -55,6 +55,7 @@ function drawHero() {
   } catch (e) {}
 }
 drawHero();
+seg('levelSeg', 'level');
 // règles + fiches des figurines (portraits 3D calculés après l'affichage)
 let guide = '';
 setTimeout(() => { guide = guideHTML(); $('guide').innerHTML = guide; }, 50);
@@ -94,7 +95,7 @@ function watchSize(el) {
 function startGame(o) {
   unlockAudio();
   opts = {
-    ...o, game: 'stratego', pieceStyle: 'france', rules: 'complet', place: S.place, level: 'difficile', thumbs: pieceThumb,
+    ...o, game: 'stratego', pieceStyle: 'france', rules: 'complet', place: S.place, level: S.level, thumbs: pieceThumb,
     names: o.names || [myName(), o.mode === 'ai' ? 'Ordi' : (S.p2 || 'Joueur 2')],
     colors: ['#3a86ff', '#ff006e'], color: '#3a86ff',
   };

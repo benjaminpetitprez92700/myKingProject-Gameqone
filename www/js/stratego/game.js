@@ -2,7 +2,7 @@
 // parachutistes, IA, mode 2 joueurs (on se passe le téléphone) et jeu en ligne.
 import { W, BY_ID, geom, xy, isCross, isDark, isFighter, objectives, army, fight, raid, allActions, autoSetup, v1Path } from './rules.js';
 import { fx } from '../fx.js';
-import { chooseMove } from './ai.js';
+import { chooseMove, LEVELS } from './ai.js';
 import { portrait } from './art.js';
 
 const ARMY = [{ main: '#b3261e', dark: '#6e130d', light: '#e8574d' }, { main: '#1f4e9e', dark: '#0f2a5a', light: '#4f86d9' }];
@@ -473,7 +473,7 @@ export class Stratego {
   // ---------- IA ----------
   _aiPlay() {
     if (this.paused) return setTimeout(() => this.running && this._aiPlay(), 300);
-    const m = chooseMove({ G: this.G, board: this.board, lost: this.lost, noFuel: this.noFuel, acts: this.acts, turn: this.turn, hist: this.hist, noise: AI_NOISE[this.opts.level] ?? 0.3 });
+    const m = chooseMove({ G: this.G, board: this.board, lost: this.lost, noFuel: this.noFuel, acts: this.acts, turn: this.turn, hist: this.hist, allActions, feat: LEVELS[this.opts.level] || LEVELS.difficile });
     if (m) this._do(m);
   }
   _neighbourFoesOf(i, side) {
