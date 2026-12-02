@@ -19,6 +19,7 @@ import { TowerDefense, TD_LEVELS } from './tower/game.js';
 import { OPS, MATH_LEVELS, DICTEE_LEVELS, runQuiz, speak } from './learn/quiz.js';
 import { playIntro } from './intro.js';
 import { showTutorial } from './tutorial.js';
+import { mountEnglish } from './english/ui.js';
 import { playSong, setMusicOn, isMusicOn } from './music.js';
 import { fx, setPrefs, unlockAudio, audio } from './fx.js';
 
@@ -41,6 +42,12 @@ const ART = {
     <rect x="50" y="76" width="22" height="24" rx="4" fill="#b3261e"/><rect x="53" y="79" width="16" height="18" rx="2" fill="#f4ecd8"/><circle cx="61" cy="89" r="5" fill="#6e130d"/><rect x="80" y="76" width="22" height="24" rx="4" fill="#b3261e"/><rect x="83" y="79" width="16" height="18" rx="2" fill="#f4ecd8"/><path d="M87 82 L87 95 M87 82 L96 85 L87 89" stroke="#6e130d" stroke-width="2" fill="#6e130d"/></svg>`,
   math: `<svg viewBox="0 0 120 120"><rect x="18" y="14" width="84" height="94" rx="12" fill="#1a1233" stroke="#fff" stroke-opacity=".3"/><rect x="26" y="22" width="68" height="24" rx="6" fill="#06d6a0"/><text x="60" y="40" text-anchor="middle" font-size="16" font-weight="900" fill="#073b2c">7×8=56</text>
     ${[0,1,2].map(r=>[0,1,2].map(c=>`<rect x="${28+c*22}" y="${54+r*16}" width="18" height="12" rx="3" fill="${r===2&&c===2?'#ffd34d':'rgba(255,255,255,.25)'}"/>`).join('')).join('')}<text class="bob" x="100" y="20" font-size="22" fill="#ffd34d" font-weight="900">+</text></svg>`,
+  english: `<svg viewBox="0 0 220 120"><defs><clipPath id="ukc"><rect x="18" y="22" width="96" height="62" rx="8"/></clipPath></defs>
+    <g class="bob"><g clip-path="url(#ukc)"><rect x="18" y="22" width="96" height="62" fill="#1f3a93"/><path d="M18 22 L114 84 M114 22 L18 84" stroke="#fff" stroke-width="12"/><path d="M18 22 L114 84 M114 22 L18 84" stroke="#c8202a" stroke-width="5"/><rect x="58" y="22" width="16" height="62" fill="#fff"/><rect x="18" y="45" width="96" height="16" fill="#fff"/><rect x="61" y="22" width="10" height="62" fill="#c8202a"/><rect x="18" y="48" width="96" height="10" fill="#c8202a"/></g>
+    <rect x="18" y="22" width="96" height="62" rx="8" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2"/></g>
+    <g transform="translate(128 18)"><rect width="78" height="46" rx="12" fill="#fff"/><path d="M14 46 l-6 14 l18 -14z" fill="#fff"/><text x="39" y="30" text-anchor="middle" font-size="19" font-weight="900" fill="#1f3a93" font-family="Georgia,serif">Hello!</text></g>
+    <g transform="translate(134 72)"><rect width="66" height="30" rx="8" fill="#ffd34d"/><text x="33" y="21" text-anchor="middle" font-size="15" font-weight="900" fill="#3a2600">C1 ★</text></g>
+    <text x="66" y="108" text-anchor="middle" font-size="12" font-weight="800" fill="#fff" opacity=".9">TOEIC · B2 → C2</text></svg>`,
   dictee: `<svg viewBox="0 0 120 120"><rect x="16" y="40" width="88" height="62" rx="8" fill="#fff"/>${[0,1,2,3].map(i=>`<line x1="24" y1="${56+i*12}" x2="96" y2="${56+i*12}" stroke="#9ec5ff"/>`).join('')}<text x="28" y="66" font-size="15" font-family="cursive" fill="#1d3557">château</text>
     <g class="bob"><circle cx="40" cy="24" r="14" fill="#8338ec"/><path d="M34 19 L38 19 L44 14 L44 34 L38 29 L34 29 Z" fill="#fff"/><path d="M48 18 Q53 24 48 30" stroke="#fff" stroke-width="2.5" fill="none"/></g><path d="M86 96 L104 60 L110 64 L92 100 Z" fill="#ffbe0b" stroke="#5a3a00" stroke-width="2"/></svg>`,
   chess: `<svg viewBox="0 0 120 120"><defs><linearGradient id="cw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d8cdb8"/></linearGradient></defs>
@@ -87,6 +94,7 @@ const GAMES = [
   { id: 'golfcards', name: 'Cartes Cachées', tag: 'Le moins de points gagne (Golf)', cls: 'g-golfcards', badge: 'NOUVEAU' },
   { id: 'tower', name: 'Défense du Royaume', tag: 'Tower defense : protège ton château', cls: 'g-tower', badge: 'NOUVEAU' },
   { id: 'stratego', name: 'Guerre Éclair', tag: 'Prends le drapeau et le plan secret', cls: 'g-stratego', badge: 'NOUVEAU' },
+  { id: 'english', name: "The King's English", tag: 'Anglais avancé : écoute, lecture, écriture, TOEIC', cls: 'g-english wide', badge: 'NOUVEAU' },
   { id: 'math', name: 'Calcul mental', tag: 'Additions, soustractions, tables', cls: 'g-math', badge: 'NOUVEAU' },
   { id: 'dictee', name: 'Dictée', tag: 'Écoute le mot et écris-le', cls: 'g-dictee', badge: 'NOUVEAU' },
   { id: 'chess', name: 'Échecs', tag: "Contre l'ordi ou à deux", cls: 'g-chess', badge: 'NOUVEAU' },
@@ -115,6 +123,7 @@ function songFor(id) {
   if (id === 'scr-game') return 'golf';
   if (id === 'scr-arena') return curArena === 'chess' ? 'chess' : (curArena === 'golfcards' || curArena === 'rami') ? 'billard' : curArena === 'island' ? 'golf' : curArena;
   if (id === 'scr-tarot') return 'billard';
+  if (id === 'scr-english') return null;
   if (id === 'scr-quiz') return quizKind === 'dictee' ? null : 'golf';
   return 'menu';
 }
@@ -161,6 +170,7 @@ function back() {
   const cur = stack[stack.length - 1];
   if (cur === 'scr-game' || cur === 'scr-arena') { pause(); return true; }
   if (cur === 'scr-quiz') { quiz?.stop(); quiz = null; active = null; }
+  if (cur === 'scr-english' && english?.back()) return true;
   if (stack.length <= 1) return false;
   stack.pop();
   show(stack[stack.length - 1], false);
@@ -398,6 +408,7 @@ $('gameGrid').onclick = (e) => {
   else if (id === 'math') show('scr-math');
   else if (id === 'tower') show('scr-tower');
   else if (id === 'dictee') show('scr-dictee');
+  else if (id === 'english') { show('scr-english'); openEnglish(); }
   else { curArena = id; show('scr-mode'); }
 };
 
@@ -578,6 +589,15 @@ function showQuizResult({ ok, total, stars, secs }) {
   $('btnRetry').textContent = 'Rejouer';
   $('btnLevels').textContent = 'Liste des niveaux';
   openModal('mdResult');
+}
+
+// ---------- Anglais ----------
+let english = null;
+function openEnglish() {
+  english = mountEnglish({
+    root: $('enBody'), title: $('enTitle'), fx, name: prof().name,
+    getData: () => prof().english, saveData: (d) => store.updateProfile(prof().id, { english: d }),
+  });
 }
 
 // ---------- Tarot ----------
