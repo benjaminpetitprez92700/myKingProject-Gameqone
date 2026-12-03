@@ -7,9 +7,15 @@ on:
 permissions:
   contents: write
 
+# une seule compilation iPhone à la fois : la plus récente remplace celles en attente
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: macos-15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
