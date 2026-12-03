@@ -51,7 +51,7 @@ export function mountTarot({ root, modal, getGame, saveGame, defaultNames, fx, c
       </div>
       <p class="muted small center">Touche une manche pour la modifier ou la supprimer.</p>
       <div class="tarot-actions">
-        <button class="btn primary" data-a="new">+ Nouvelle manche</button>
+        <button class="btn primary tarot-quick" data-a="new">+ Nouvelle manche</button>
         <button class="btn gold" data-a="end" ${game.rounds.length ? '' : 'disabled'}>🏆 Terminé</button>
         <button class="btn ghost" data-a="reset">Nouvelle partie</button>
       </div>`;
@@ -67,6 +67,7 @@ export function mountTarot({ root, modal, getGame, saveGame, defaultNames, fx, c
     const r = editIdx != null ? { ...game.rounds[editIdx] } : { v: 2, taker: null, partner: undefined, contract: 'garde', won: 1, gap: 0, petit: 'none', poignee: 'none', poigneeBy: null, chelem: 'none' };
     const card = modal.querySelector('.card');
     const seg = (key, items, cls = '') => `<div class="seg wrap ${cls}" data-k="${key}">${items.map(([v, l]) => `<button data-v="${v}" class="${String(r[key]) === String(v) ? 'sel' : ''}">${l}</button>`).join('')}</div>`;
+    let annOpen = false;
     const draw = () => {
       const ready = r.taker != null && r.partner !== undefined && (!r.poignee || r.poignee === 'none' || r.poigneeBy != null);
       const res = ready ? scoreRound(r) : null;
@@ -74,18 +75,20 @@ export function mountTarot({ root, modal, getGame, saveGame, defaultNames, fx, c
         <h2>${editIdx != null ? `Manche ${editIdx + 1}` : 'Nouvelle manche'}</h2>
         <div class="tr-form">
           <h4>Qui a pris ?</h4>${seg('taker', P.map((p, i) => [i, esc(p)]), 'players')}
-          <h4>Avec qui ? <small>(roi appelé)</small></h4>${seg('partner', [...P.map((p, i) => [i, esc(p)]), ['null', 'Seul']], 'players')}
+          <h4>Avec qui ? <small>(roi appelé)</small></h4>${seg('partner', [...P.map((p, i) => [i, esc(p)]).filter(([i]) => i !== r.taker), ['null', 'Seul']], 'players')}
           <h4>Contrat</h4>${seg('contract', CONTRACTS.map((c) => [c.id, `${c.name} <small>${HOUSE[c.id]}</small>`]))}
-          <h4>Résultat</h4>${seg('won', [[1, '✅ Gagné'], [0, '❌ Perdu']])}
+          <h4>Résultat</h4><div class="tr-big tr-won">${seg('won', [[1, '✅ Gagné'], [0, '❌ Perdu']])}</div>
           <h4>Points ${r.won ? 'gagnés' : 'perdus'} <small>(écart, arrondi à la dizaine : 4,5 → 0 ; 5 → 10)</small></h4>
           <div class="pts-row"><button class="pm" data-d="-5">−5</button><button class="pm" data-d="-1">−1</button><button class="pm" data-d="-0.5">−½</button>
             <input type="number" min="0" max="91" step="0.5" value="${r.gap ?? 0}" id="trPts"><button class="pm" data-d="0.5">+½</button><button class="pm" data-d="1">+1</button><button class="pm" data-d="5">+5</button></div>
+          <details class="tr-annonces" ${annOpen || ((r.petit != null && r.petit !== 'none') + (r.poignee && r.poignee !== 'none') + (r.chelem && r.chelem !== 'none')) ? 'open' : ''}><summary>➕ Annonces <small>(petit au bout, poignée, chelem${((r.petit != null && r.petit !== 'none') + (r.poignee && r.poignee !== 'none') + (r.chelem && r.chelem !== 'none')) ? ` · ${(r.petit != null && r.petit !== 'none') + (r.poignee && r.poignee !== 'none') + (r.chelem && r.chelem !== 'none')} choisie(s)` : ''})</small></summary>
           <h4>Petit au bout <small>(qui l'a mené au bout ? +${PETIT_AU_BOUT * (P.length - 1)} / −${PETIT_AU_BOUT} les autres)</small></h4>${seg('petit', [['none', 'Personne'], ...P.map((p, i) => [i, esc(p)])], 'players')}
           <h4>Poignée</h4>${seg('poignee', Object.keys(HOUSE_POIGNEES).map((k) => [k, k === 'none' ? 'Aucune' : `${k[0].toUpperCase() + k.slice(1)} <small>+${HOUSE_POIGNEES[k] * (P.length - 1)} / −${HOUSE_POIGNEES[k]}</small>`]))}
           ${r.poignee && r.poignee !== 'none' ? `<h4>Qui a montré la poignée ?</h4>${seg('poigneeBy', P.map((p, i) => [i, esc(p)]), 'players')}` : ''}
           <h4>Chelem</h4>${seg('chelem', [['none', 'Non'], ['annonceReussi', 'Annoncé réussi'], ['nonAnnonceReussi', 'Non annoncé réussi'], ['annonceChute', 'Annoncé chuté']])}
+          </details>
         </div>
-        <div class="tr-preview ${res ? (res.made ? 'ok' : 'ko') : ''}">
+        <div class="tr-sticky"><div class="tr-preview ${res ? (res.made ? 'ok' : 'ko') : ''}">
           ${res ? `<b>${res.made ? `Contrat gagné de ${Math.abs(res.diff)}` : `Contrat perdu de ${Math.abs(res.diff)}`}</b> <span class="muted">(${CONTRACTS.find((c) => c.id === r.contract).name} ${res.value} + écart arrondi ${res.ecart} = ${res.value + res.ecart} ${res.made ? 'gagnés' : 'perdus'})</span>
             <div class="pv">${P.map((p, i) => `<span><i>${esc(p)}</i><b class="${res.scores[i] < 0 ? 'neg' : 'pos'}">${fmt(res.scores[i])}</b></span>`).join('')}</div>` : `<span class="muted">${r.taker == null || r.partner === undefined ? 'Choisis le preneur et son partenaire.' : 'Choisis qui a montré la poignée.'}</span>`}
         </div>
@@ -93,12 +96,15 @@ export function mountTarot({ root, modal, getGame, saveGame, defaultNames, fx, c
           ${editIdx != null ? '<button class="btn danger" data-a="del">Supprimer</button>' : ''}
           <button class="btn ghost" data-a="cancel">Annuler</button>
           <button class="btn primary" data-a="ok" ${res ? '' : 'disabled'}>${editIdx != null ? 'Enregistrer' : 'Valider la manche'}</button>
-        </div>`;
+        </div></div>`;
+      card.querySelector('.tr-annonces').ontoggle = (e) => { annOpen = e.target.open; };
       card.querySelectorAll('.seg[data-k] button').forEach((b) => (b.onclick = () => {
         const k = b.parentElement.dataset.k; let v = b.dataset.v;
         v = v === 'null' ? null : /^\d+$/.test(v) ? +v : v;
         if (k === 'poignee' && v !== 'none' && r.poigneeBy == null) r.poigneeBy = r.taker;
-        r[k] = v; fx.tick(); keepScroll(draw);
+        r[k] = v;
+        if (k === 'taker' && r.partner === v) r.partner = undefined;
+        fx.tick(); keepScroll(draw);
       }));
       const setPts = (v) => { r.gap = Math.max(0, Math.min(91, Math.round((+v || 0) * 2) / 2)); keepScroll(draw); };
       card.querySelectorAll('.pm').forEach((b) => (b.onclick = () => { fx.tick(); setPts((r.gap || 0) + +b.dataset.d); }));

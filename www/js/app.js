@@ -8,6 +8,7 @@ import { Pog } from './pog/game.js';
 import { Snake, SNAKE_LEVELS } from './snake/game.js';
 import { Chess } from './chess/game.js';
 import { mountTarot } from './tarot/ui.js';
+import { playTarotIntro } from './tarot/intro.js';
 import { Stratego } from './stratego/game.js';
 import { CardGolf } from './cards/golf.js';
 import { Rami } from './cards/rami.js';
@@ -405,7 +406,7 @@ $('gameGrid').onclick = (e) => {
   const id = c.dataset.g;
   if (id === 'minigolf') show('scr-diff');
   else if (id === 'snake') show('scr-snake');
-  else if (id === 'tarot') { show('scr-tarot'); openTarot(); }
+  else if (id === 'tarot') { show('scr-tarot'); openTarot(); playTarotIntro(); }
   else if (id === 'math') show('scr-math');
   else if (id === 'tower') show('scr-tower');
   else if (id === 'dictee') show('scr-dictee');
