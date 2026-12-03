@@ -865,3 +865,4 @@ h1, h2 { margin: 0; }
 .en-days { display: flex; align-items: flex-end; justify-content: flex-end; gap: 3px; height: 80px; background: var(--card); border-radius: 14px; padding: 8px; } .en-days i { flex: 1; max-width: 26px; background: linear-gradient(0deg, #06d6a0, #ffd34d); border-radius: 3px 3px 0 0; min-height: 3px; }
 .en-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; } .en-badges div { background: var(--card); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 2px; opacity: .4; filter: grayscale(1); } .en-badges div.on { opacity: 1; filter: none; border: 1px solid #ffd34d; } .en-badges span { font-size: 1.6rem; } .en-badges small { color: var(--muted); font-size: .72rem; }
 @media (min-width: 900px) { .en-tiles { grid-template-columns: repeat(3, 1fr); } .en-statgrid { grid-template-columns: repeat(6, 1fr); } }
+.en-whyno { color: #ffc2bd; }

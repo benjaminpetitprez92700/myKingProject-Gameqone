@@ -56,7 +56,7 @@ R.mcq = (el, ex, done) => {
     const i = +b.dataset.i, ok = i === ex.a;
     el.querySelectorAll('[data-i]').forEach((x) => { x.disabled = true; if (+x.dataset.i === ex.a) x.classList.add('good'); });
     if (!ok) b.classList.add('bad');
-    done({ ok, part: ok ? 1 : 0, answer: ex.o[ex.a] });
+    done({ ok, part: ok ? 1 : 0, answer: ex.o[ex.a], pick: i });
   };
 };
 
@@ -134,7 +134,8 @@ const transcript = (ex) => `<details class="en-trans"><summary>Afficher le texte
 R.listen = (el, ex, done) => {
   // options lues à voix haute (TOEIC partie 2) : seules les lettres sont affichées, dans un ordre mélangé
   const spoken = ex.spoken;
-  if (spoken) { const perm = shuffle(ex.o.map((o, i) => i)); ex = { ...ex, o: perm.map((i) => ex.o[i]), a: perm.indexOf(ex.a) }; }
+  let perm = null;
+  if (spoken) { perm = shuffle(ex.o.map((o, i) => i)); ex = { ...ex, o: perm.map((i) => ex.o[i]), a: perm.indexOf(ex.a) }; }
   const fullSay = spoken ? `${ex.say} ... ${ex.o.map((o, i) => `${'ABCD'[i]}. ${o}`).join(' ... ')}` : ex.say;
   const e2 = { ...ex, say: fullSay };
   el.innerHTML = `${playBtn()}${ex.q ? `<div class="en-q">${md(ex.q)}</div>` : ''}<div class="en-opts">${ex.o.map((o, i) => `<button data-i="${i}">${spoken ? `<b>${'ABCD'[i]}</b>` : md(o)}</button>`).join('')}</div>`;
@@ -145,7 +146,7 @@ R.listen = (el, ex, done) => {
     el.querySelectorAll('[data-i]').forEach((x) => { x.disabled = true; if (spoken) x.innerHTML = `<b>${'ABCD'[+x.dataset.i]}</b> ${md(ex.o[+x.dataset.i])}`; if (+x.dataset.i === ex.a) x.classList.add('good'); });
     if (!ok) b.classList.add('bad');
     el.insertAdjacentHTML('beforeend', transcript(e2));
-    done({ ok, part: ok ? 1 : 0, answer: ex.o[ex.a] });
+    done({ ok, part: ok ? 1 : 0, answer: ex.o[ex.a], pick: perm ? perm[i] : i });
   };
 };
 
@@ -318,7 +319,8 @@ export function runSession(root, items, { title = '', fx, onEnd, onResult, count
         ${res.silent ? '' : `<b>${res.ok ? '✅' : '❌'} ${good}</b>`}
         ${!res.ok && res.answer ? `<p>Réponse : <b>${md(res.answer)}</b></p>` : ''}
         ${res.note ? `<p>${md(res.note)}</p>` : ''}
-        ${ex.why ? `<p class="en-why">💡 ${md(ex.why)}</p>` : ''}</div>
+        ${!res.ok && res.pick != null && ex.ow?.[res.pick] ? `<p class="en-whyno">🚫 <b>Pourquoi « ${md(ex.o[res.pick])} » ne va pas :</b> ${md(ex.ow[res.pick])}</p>` : ''}
+        ${ex.why ? `<p class="en-why">💡 <b>${res.ok ? 'Pourquoi c\'est juste' : 'L\'explication'} :</b> ${md(ex.why)}</p>` : ''}</div>
         <button class="btn primary en-next">${k + 1 >= list.length && !counter ? 'Voir le bilan' : 'Continuer ▶'}</button>`;
       const nb = fb.querySelector('.en-next'); nb.onclick = () => { fx?.tap?.(); k++; step(); };
       if (res.silent && ex.t === 'card') { k++; return setTimeout(step, 150); }

@@ -8,8 +8,9 @@ const P6 = { part: 6, sec: 'R', title: 'Text Completion', how: 'Lis le texte et 
 const P7 = { part: 7, sec: 'R', title: 'Reading Comprehension', how: 'Lis le document et réponds aux questions.' };
 const q2 = (say, o, a, why) => ({ t: 'listen', spoken: true, say, o, a, why, lvl: 'B2' });
 const q5 = (q, o, a, why, lvl = 'B2') => ({ t: 'mcq', q, o, a, why, lvl, sk: 'G' });
+import { TOEIC_MORE } from './toeic_more.js';
 
-export const TOEIC = [
+const TOEIC_BASE = [
   {
     id: 't1', name: 'TOEIC — Test 1', sub: 'Bureau, voyages d\'affaires, services',
     parts: [
@@ -233,3 +234,5 @@ export const TOEIC = [
     ],
   },
 ];
+
+export const TOEIC = [...TOEIC_BASE, ...TOEIC_MORE];
