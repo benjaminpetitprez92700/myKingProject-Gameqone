@@ -8,6 +8,7 @@ import { LESSONS, LESSON_CATS } from './data/lessons.js';
 import { THEMES } from './data/themes.js';
 import { TOEIC } from './data/toeic.js';
 import { PLACEMENT, DRILLS, DRILL_DESC } from './data/bank.js';
+import { coachViews } from './coach.js';
 
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const stars = (n) => '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i>';
@@ -91,6 +92,7 @@ export function mountEnglish({ root, title, getData, saveData, fx, name, onExit 
         if (res.wpm >= 60 && res.wpm <= 1000) d.wpm.push(res.wpm);
         if (ex.t === 'card') { P.gradeCard(d, ex.key, res.grade); if (res.grade) P.rate(d, { ...res, sk: 'V', lvl: 'B2' }); }
         else P.rate(d, res);
+        for (const c of res.aiCards || []) P.addCard(d, c, `Coach IA · ${label}`);
         save();
       },
       onEnd: (results, secs) => (opts.onEnd ? opts.onEnd(results, secs) : finish(results, label, { ...opts, onAgain: opts.again })),
@@ -98,6 +100,14 @@ export function mountEnglish({ root, title, getData, saveData, fx, name, onExit 
   }
 
   const V = {};
+  // ---------- Coach IA (correction + conversation) ----------
+  const writePrompts = () => {
+    const out = [];
+    for (const T of THEMES) for (const U of T.units) if (U.write) out.push({ ...U.write, src: `${T.name} · ${U.title}` });
+    for (const L of LESSONS) for (const ex of L.ex) if (ex.t === 'write') out.push({ ...ex, src: `Leçon · ${L.title}` });
+    return out;
+  };
+  Object.assign(V, coachViews({ root, fx, setTitle, go, P, name, d: () => d, save: () => save(), writePrompts, replace: (v, ...a) => { views[views.length - 1] = [v, a]; draw(); } }));
   // ---------- Accueil ----------
   V.home = () => {
     setTitle("The King's English");
@@ -113,6 +123,7 @@ export function mountEnglish({ root, title, getData, saveData, fx, name, onExit 
       <button class="en-cta mission" data-go="mission"><span>${missionDone ? '✅' : '🚀'}</span><b>Mission du jour</b><small>${missionDone ? 'Faite ! Tu peux en refaire une.' : `≈ 12 min · révisions${due ? ` (${due})` : ''} + tes points faibles + un défi`}</small></button>
       <div class="en-gauges">${Object.entries(P.SKILLS).map(([k, s]) => `<div class="en-g" data-go="train" data-sk="${k}"><span>${s.icon}</span><div><b>${s.name}</b><div class="en-gbar"><i style="width:${d.skills[k]}%;background:${s.color}"></i></div></div><em>${P.cefr(d.skills[k])}</em></div>`).join('')}</div>
       <div class="en-tiles">
+        <button data-go="coach" class="ai-tile"><span>🤖</span><b>Coach IA</b><small>Corrige tes textes et discute avec toi (Claude)</small></button>
         <button data-go="lessons"><span>🎓</span><b>Leçons</b><small>Grammaire, vocabulaire, prononciation, anglais pro, conversation</small></button>
         <button data-go="themes"><span>🌍</span><b>Thèmes</b><small>Textes, audios, vocabulaire et rédaction</small></button>
         <button data-go="toeic"><span>📜</span><b>Tests TOEIC</b><small>Écoute + lecture, score sur 990</small></button>

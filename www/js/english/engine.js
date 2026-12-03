@@ -3,6 +3,7 @@
 // cloze (texte à trous), wordform, sort (classer), stress (accent), fix (corriger), find (repérer), shadow (répéter), retell (résumer),
 // + groupes « read » (texte + questions), « listenset » (audio + questions) et « speed » (lecture chronométrée).
 import { sayOne, sayDialogue, stopSpeech } from './speech.js';
+import { hasKey } from './ai.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // mise en forme légère : **gras**, _italique_
@@ -237,10 +238,22 @@ R.write = (el, ex, done) => {
       ${ex.must?.length ? `<p>${used.length === ex.must.length ? '✅' : '⚠️'} Expressions : ${ex.must.map((m) => (used.includes(m) ? `✅ ${esc(m)}` : `❌ ${esc(m)}`)).join(' · ')}</p>` : ''}
       ${traps.length ? traps.map((t) => `<p>⚠️ ${esc(t)}</p>`).join('') : '<p>✅ Aucun piège de francophone repéré</p>'}
       <details open><summary>Exemple de réponse</summary><p class="en-model">${md(ex.model)}</p></details>
-      <h4>Évalue-toi honnêtement</h4>${crit.map((c, i) => `<div class="en-grid"><span>${esc(c)}</span><div class="seg" data-c="${i}"><button data-v="0">Non</button><button data-v="1">Un peu</button><button data-v="2">Oui</button></div></div>`).join('')}
+      ${hasKey() ? '<button class="btn primary en-ai">🤖 Correction détaillée par le coach IA</button><div class="en-aires"></div>' : '<p class="muted small">🤖 Astuce : active le <b>Coach IA</b> (accueil du module) pour une correction détaillée de tes rédactions.</p>'}
+      <h4 class="en-selfh">Évalue-toi honnêtement</h4>${crit.map((c, i) => `<div class="en-grid"><span>${esc(c)}</span><div class="seg" data-c="${i}"><button data-v="0">Non</button><button data-v="1">Un peu</button><button data-v="2">Oui</button></div></div>`).join('')}
       <button class="btn primary en-eval" disabled>Valider mon évaluation</button></div>`);
     const val = {};
     el.querySelectorAll('.en-grid .seg').forEach((s) => (s.onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; val[s.dataset.c] = +b.dataset.v; s.querySelectorAll('button').forEach((y) => y.classList.toggle('sel', y === b)); el.querySelector('.en-eval').disabled = Object.keys(val).length < crit.length; }));
+    const aiB = el.querySelector('.en-ai');
+    if (aiB) aiB.onclick = async () => {
+      if (el.dataset.ai) return; el.dataset.ai = 1; aiB.disabled = true;
+      const C = await import('./coach.js');
+      const r = await C.correctInto(el.querySelector('.en-aires'), { text: ta.value, task: ex.prompt, level: ex.lvl || 'B2' });
+      if (!r) { el.dataset.ai = ''; aiB.disabled = false; return; }
+      C.bindCorrection(el.querySelector('.en-aires'), r);
+      aiB.remove(); el.querySelectorAll('.en-selfh, .en-grid, .en-eval').forEach((x) => x.remove());
+      el.insertAdjacentHTML('beforeend', '<button class="btn primary en-aiok">Valider</button>');
+      el.querySelector('.en-aiok').onclick = (e) => { e.target.remove(); done({ ok: r.score >= 60, part: r.score / 100, answer: '', noCard: true, aiCards: C.cardsFromErrors(r.errors), note: `Note du coach : **${r.score}/100** (niveau ${r.level})` }); };
+    };
     el.querySelector('.en-eval').onclick = () => {
       const self = Object.values(val).reduce((a, b) => a + b, 0) / (crit.length * 2);
       const part = Math.max(0, Math.min(1, self * 0.6 + (lenOk ? 0.15 : 0) + (ex.must?.length ? (used.length / ex.must.length) * 0.15 : 0.15) + (traps.length ? 0 : 0.1)));
