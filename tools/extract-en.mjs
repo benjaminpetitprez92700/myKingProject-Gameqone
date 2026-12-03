@@ -19,7 +19,7 @@ function ex(e, src) {
   ['q', 's', 'say', 'shown', 'src', 'text', 'title', 'prompt', 'model', 'fix', 'front', 'back'].forEach((k) => looksEn(e[k]) && add(e[k], src));
   (e.o || []).forEach((x) => looksEn(x) && add(x, src));
   (e.a && Array.isArray(e.a) ? e.a : []).forEach((x) => add(x, src));
-  (e.w || []).forEach((x) => add(x, src));
+  [].concat(e.w || []).forEach((x) => add(x, src));
   (e.dlg || []).forEach((l) => add(l.t, src));
   (e.pairs || []).forEach((p) => looksEn(p[0]) && add(p[0], src));
   (e.must || []).forEach((x) => add(x, src));
