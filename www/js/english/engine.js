@@ -132,8 +132,9 @@ function audio(el, ex) {
 const transcript = (ex) => `<details class="en-trans"><summary>Afficher le texte</summary>${ex.dlg ? ex.dlg.map((l) => `<p><b>${esc(l.name || l.who)} :</b> ${esc(l.t)}</p>`).join('') : `<p>${esc(ex.say)}</p>`}</details>`;
 
 R.listen = (el, ex, done) => {
-  // options lues à voix haute (TOEIC partie 2) : seules les lettres sont affichées
+  // options lues à voix haute (TOEIC partie 2) : seules les lettres sont affichées, dans un ordre mélangé
   const spoken = ex.spoken;
+  if (spoken) { const perm = shuffle(ex.o.map((o, i) => i)); ex = { ...ex, o: perm.map((i) => ex.o[i]), a: perm.indexOf(ex.a) }; }
   const fullSay = spoken ? `${ex.say} ... ${ex.o.map((o, i) => `${'ABCD'[i]}. ${o}`).join(' ... ')}` : ex.say;
   const e2 = { ...ex, say: fullSay };
   el.innerHTML = `${playBtn()}${ex.q ? `<div class="en-q">${md(ex.q)}</div>` : ''}<div class="en-opts">${ex.o.map((o, i) => `<button data-i="${i}">${spoken ? `<b>${'ABCD'[i]}</b>` : md(o)}</button>`).join('')}</div>`;
@@ -308,6 +309,7 @@ export function runSession(root, items, { title = '', fx, onEnd, onResult, count
     const box = root.querySelector('.en-ex'), fb = root.querySelector('.en-fb');
     (R[ex.t] || R.mcq)(box, ex, (res) => {
       res.sk = skillOf(ex); res.lvl = ex.lvl || 'B2'; res.ex = ex;
+      box.querySelectorAll('.en-check, .en-none').forEach((b) => b.remove());
       if (!ex.noScore) results.push(res);
       onResult?.(ex, res);
       if (!res.silent) (res.ok ? fx?.star?.(1) : fx?.lose?.());

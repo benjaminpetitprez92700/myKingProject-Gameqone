@@ -6,7 +6,7 @@ import * as P from './progress.js';
 import { LESSONS, LESSON_CATS } from './data/lessons.js';
 import { THEMES } from './data/themes.js';
 import { TOEIC } from './data/toeic.js';
-import { PLACEMENT, DRILLS } from './data/bank.js';
+import { PLACEMENT, DRILLS, DRILL_DESC } from './data/bank.js';
 
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const stars = (n) => '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i>';
@@ -21,6 +21,7 @@ function pool() {
   for (const L of LESSONS) for (const ex of L.ex) push({ ...ex, lvl: ex.lvl || L.lvl, sk: ex.sk || L.sk }, `Leçon · ${L.title}`);
   for (const T of THEMES) for (const U of T.units) {
     for (const ex of U.ex || []) push({ ...ex, lvl: ex.lvl || U.lvl }, `${T.name} · ${U.title}`);
+    if (U.write) push({ t: 'write', sk: 'W', lvl: U.lvl, ...U.write }, `${T.name} · ${U.title}`);
     if (U.read) push({ t: 'read', ...U.read, lvl: U.lvl, sk: 'R', qs: U.read.qs.slice(0, 3) }, `${T.name} · ${U.title}`);
     if (U.listen) push({ t: 'listenset', ...U.listen, lvl: U.lvl, sk: 'L', qs: U.listen.qs.slice(0, 2) }, `${T.name} · ${U.title}`);
   }
@@ -83,7 +84,7 @@ export function mountEnglish({ root, title, getData, saveData, fx, name, onExit 
     session = runSession(root, items, {
       title: label, fx, counter: opts.counter,
       onResult: (ex, res) => {
-        if (res.wpm) d.wpm.push(res.wpm);
+        if (res.wpm >= 60 && res.wpm <= 1000) d.wpm.push(res.wpm);
         if (ex.t === 'card') { P.gradeCard(d, ex.key, res.grade); if (res.grade) P.rate(d, { ...res, sk: 'V', lvl: 'B2' }); }
         else P.rate(d, res);
         save();
@@ -265,7 +266,7 @@ export function mountEnglish({ root, title, getData, saveData, fx, name, onExit 
     setTitle('Entraînement');
     const cats = Object.keys(DRILLS);
     root.innerHTML = `<div class="en-page"><h3 class="en-h">Par compétence</h3><div class="en-list">${Object.entries(P.SKILLS).map(([k, s]) => `<button data-sk="${k}"><span class="en-tag ${P.cefr(d.skills[k])}">${P.cefr(d.skills[k])}</span><div><b>${s.icon} ${s.name}</b><small>10 exercices à ton niveau</small></div></button>`).join('')}</div>
-      <h3 class="en-h">Ateliers ciblés</h3><div class="en-list">${cats.map((c) => `<button data-c="${esc(c)}"><span class="en-tag B2">${DRILLS[c].length}</span><div><b>${esc(c)}</b><small>${esc(DRILLS[c][0]?.cat || '')}</small></div></button>`).join('')}</div>
+      <h3 class="en-h">Ateliers ciblés</h3><div class="en-list">${cats.map((c) => `<button data-c="${esc(c)}"><span class="en-tag B2">${DRILLS[c].length}</span><div><b>${esc(c)}</b><small>${esc(DRILL_DESC[c] || '')}</small></div></button>`).join('')}</div>
       <h3 class="en-h">Rédaction</h3><div class="en-list"><button data-w="1"><span class="en-tag C1">✍️</span><div><b>Sujet de rédaction</b><small>Un sujet à ton niveau, contraintes et modèle de réponse</small></div></button></div></div>`;
     root.querySelectorAll('[data-sk]').forEach((b) => (b.onclick = () => { fx?.tap(); go('trainRun', b.dataset.sk); }));
     root.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { fx?.tap(); go('drill', b.dataset.c); }));
