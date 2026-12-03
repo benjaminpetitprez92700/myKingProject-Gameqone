@@ -17,6 +17,8 @@ export const CHELEMS = { none: 0, annonceReussi: 400, nonAnnonceReussi: 200, ann
 // Annonces (poignée, petit au bout, chelem) : seul celui qui l'a marque la prime, payée par chacun des autres.
 export const HOUSE = { petite: 10, pousse: 20, garde: 40, sans: 80, contre: 160 };
 export const PETIT_AU_BOUT = 10;
+// poignées de la maison : chacun des autres paie 10 / 20 / 30 (soit +40 / +80 / +120 pour celui qui la montre)
+export const HOUSE_POIGNEES = { none: 0, simple: 10, double: 20, triple: 30 };
 export const roundTen = (x) => Math.round(Math.abs(x) / 10 + 1e-9) * 10;
 
 // prime d'annonce : le joueur la gagne de chacun des autres
@@ -30,9 +32,10 @@ function bonus(scores, who, value) {
 //       poignee, poigneeBy (index), chelem }
 export function scoreRound(r, n = 5) {
   if (r.v !== 2) return scoreLegacy(r, n);
-  const need = REQUIRED[r.bouts];
-  const diff = r.points - need;
-  const made = diff >= 0;
+  // saisie simple : gagné / perdu + écart ; sinon (anciennes saisies) à partir des points et des bouts
+  const need = r.gap != null ? null : REQUIRED[r.bouts];
+  const diff = r.gap != null ? (r.won ? 1 : -1) * Math.abs(r.gap) : r.points - need;
+  const made = r.gap != null ? !!r.won : diff >= 0;
   const sign = made ? 1 : -1;
   const ecart = roundTen(diff);
   const att = sign * (HOUSE[r.contract] + ecart);
@@ -41,7 +44,7 @@ export function scoreRound(r, n = 5) {
   if (alone) scores[r.taker] = att * (n - 1);
   else { scores[r.taker] = att * 2; scores[r.partner] = att; }
   if (r.petit != null && r.petit !== 'none') bonus(scores, +r.petit, PETIT_AU_BOUT);
-  if (r.poignee && r.poignee !== 'none') bonus(scores, r.poigneeBy ?? r.taker, POIGNEES[r.poignee]);
+  if (r.poignee && r.poignee !== 'none') bonus(scores, r.poigneeBy ?? r.taker, HOUSE_POIGNEES[r.poignee]);
   if (r.chelem && r.chelem !== 'none') bonus(scores, r.taker, CHELEMS[r.chelem]);
   return { scores, made, diff, need, att, ecart, value: HOUSE[r.contract] };
 }
@@ -49,9 +52,10 @@ export function scoreRound(r, n = 5) {
 // anciennes manches (avant la méthode de la maison) : calcul FFT d'origine, inchangé
 function scoreLegacy(r, n = 5) {
   const c = CONTRACTS.find((x) => x.id === r.contract) || CONTRACTS[1];
-  const need = REQUIRED[r.bouts];
-  const diff = r.points - need;
-  const made = diff >= 0;
+  // saisie simple : gagné / perdu + écart ; sinon (anciennes saisies) à partir des points et des bouts
+  const need = r.gap != null ? null : REQUIRED[r.bouts];
+  const diff = r.gap != null ? (r.won ? 1 : -1) * Math.abs(r.gap) : r.points - need;
+  const made = r.gap != null ? !!r.won : diff >= 0;
   const sign = made ? 1 : -1;
   const base = (25 + Math.round(Math.abs(diff))) * c.mult;
   const petit = r.petit === 'att' ? 10 * c.mult : r.petit === 'def' ? -10 * c.mult : 0;

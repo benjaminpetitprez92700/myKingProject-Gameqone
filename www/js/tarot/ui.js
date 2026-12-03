@@ -1,5 +1,5 @@
 // Écrans du compteur de tarot : saisie des joueurs, feuille de marque, saisie d'une manche, podium.
-import { CONTRACTS, REQUIRED, POIGNEES, HOUSE, PETIT_AU_BOUT, scoreRound, totals } from './tarot.js';
+import { CONTRACTS, HOUSE, HOUSE_POIGNEES, PETIT_AU_BOUT, scoreRound, totals } from './tarot.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => (n > 0 ? '+' : '') + n;
@@ -64,7 +64,7 @@ export function mountTarot({ root, modal, getGame, saveGame, defaultNames, fx, c
   // ---------- Saisie d'une manche ----------
   function openRound(game, editIdx = null) {
     const P = game.players;
-    const r = editIdx != null ? { ...game.rounds[editIdx] } : { v: 2, taker: null, partner: undefined, contract: 'garde', bouts: 1, points: 51, petit: 'none', poignee: 'none', poigneeBy: null, chelem: 'none' };
+    const r = editIdx != null ? { ...game.rounds[editIdx] } : { v: 2, taker: null, partner: undefined, contract: 'garde', won: 1, gap: 0, petit: 'none', poignee: 'none', poigneeBy: null, chelem: 'none' };
     const card = modal.querySelector('.card');
     const seg = (key, items, cls = '') => `<div class="seg wrap ${cls}" data-k="${key}">${items.map(([v, l]) => `<button data-v="${v}" class="${String(r[key]) === String(v) ? 'sel' : ''}">${l}</button>`).join('')}</div>`;
     const draw = () => {
@@ -76,18 +76,17 @@ export function mountTarot({ root, modal, getGame, saveGame, defaultNames, fx, c
           <h4>Qui a pris ?</h4>${seg('taker', P.map((p, i) => [i, esc(p)]), 'players')}
           <h4>Avec qui ? <small>(roi appelé)</small></h4>${seg('partner', [...P.map((p, i) => [i, esc(p)]), ['null', 'Seul']], 'players')}
           <h4>Contrat</h4>${seg('contract', CONTRACTS.map((c) => [c.id, `${c.name} <small>${HOUSE[c.id]}</small>`]))}
-          <h4>Bouts de l'attaque <small>(petit, 21, excuse)</small></h4>${seg('bouts', [0, 1, 2, 3].map((b) => [b, `${b} <small>· ${REQUIRED[b]} pts</small>`]))}
-          <h4>Points faits par l'attaque</h4>
+          <h4>Résultat</h4>${seg('won', [[1, '✅ Gagné'], [0, '❌ Perdu']])}
+          <h4>Points ${r.won ? 'gagnés' : 'perdus'} <small>(écart, arrondi à la dizaine : 4,5 → 0 ; 5 → 10)</small></h4>
           <div class="pts-row"><button class="pm" data-d="-5">−5</button><button class="pm" data-d="-1">−1</button><button class="pm" data-d="-0.5">−½</button>
-            <input type="number" min="0" max="91" step="0.5" value="${r.points}" id="trPts"><button class="pm" data-d="0.5">+½</button><button class="pm" data-d="1">+1</button><button class="pm" data-d="5">+5</button></div>
-          <input type="range" min="0" max="91" step="0.5" value="${r.points}" id="trRange">
-          <h4>Petit au bout <small>(qui l'a mené au bout ? +${PETIT_AU_BOUT} payés par chacun)</small></h4>${seg('petit', [['none', 'Personne'], ...P.map((p, i) => [i, esc(p)])], 'players')}
-          <h4>Poignée</h4>${seg('poignee', Object.keys(POIGNEES).map((k) => [k, k === 'none' ? 'Aucune' : `${k[0].toUpperCase() + k.slice(1)} <small>${POIGNEES[k]}</small>`]))}
+            <input type="number" min="0" max="91" step="0.5" value="${r.gap ?? 0}" id="trPts"><button class="pm" data-d="0.5">+½</button><button class="pm" data-d="1">+1</button><button class="pm" data-d="5">+5</button></div>
+          <h4>Petit au bout <small>(qui l'a mené au bout ? +${PETIT_AU_BOUT * (P.length - 1)} / −${PETIT_AU_BOUT} les autres)</small></h4>${seg('petit', [['none', 'Personne'], ...P.map((p, i) => [i, esc(p)])], 'players')}
+          <h4>Poignée</h4>${seg('poignee', Object.keys(HOUSE_POIGNEES).map((k) => [k, k === 'none' ? 'Aucune' : `${k[0].toUpperCase() + k.slice(1)} <small>+${HOUSE_POIGNEES[k] * (P.length - 1)} / −${HOUSE_POIGNEES[k]}</small>`]))}
           ${r.poignee && r.poignee !== 'none' ? `<h4>Qui a montré la poignée ?</h4>${seg('poigneeBy', P.map((p, i) => [i, esc(p)]), 'players')}` : ''}
           <h4>Chelem</h4>${seg('chelem', [['none', 'Non'], ['annonceReussi', 'Annoncé réussi'], ['nonAnnonceReussi', 'Non annoncé réussi'], ['annonceChute', 'Annoncé chuté']])}
         </div>
         <div class="tr-preview ${res ? (res.made ? 'ok' : 'ko') : ''}">
-          ${res ? `<b>${res.made ? `Contrat réussi de ${res.diff}` : `Chuté de ${-res.diff}`}</b> <span class="muted">(${res.need} points requis · ${CONTRACTS.find((c) => c.id === r.contract).name} ${res.value} + écart arrondi ${res.ecart} = ${res.value + res.ecart})</span>
+          ${res ? `<b>${res.made ? `Contrat gagné de ${Math.abs(res.diff)}` : `Contrat perdu de ${Math.abs(res.diff)}`}</b> <span class="muted">(${CONTRACTS.find((c) => c.id === r.contract).name} ${res.value} + écart arrondi ${res.ecart} = ${res.value + res.ecart} ${res.made ? 'gagnés' : 'perdus'})</span>
             <div class="pv">${P.map((p, i) => `<span><i>${esc(p)}</i><b class="${res.scores[i] < 0 ? 'neg' : 'pos'}">${fmt(res.scores[i])}</b></span>`).join('')}</div>` : `<span class="muted">${r.taker == null || r.partner === undefined ? 'Choisis le preneur et son partenaire.' : 'Choisis qui a montré la poignée.'}</span>`}
         </div>
         <div class="tr-actions">
@@ -101,11 +100,9 @@ export function mountTarot({ root, modal, getGame, saveGame, defaultNames, fx, c
         if (k === 'poignee' && v !== 'none' && r.poigneeBy == null) r.poigneeBy = r.taker;
         r[k] = v; fx.tick(); keepScroll(draw);
       }));
-      const setPts = (v) => { r.points = Math.max(0, Math.min(91, Math.round((+v || 0) * 2) / 2)); keepScroll(draw); };
-      card.querySelectorAll('.pm').forEach((b) => (b.onclick = () => { fx.tick(); setPts(r.points + +b.dataset.d); }));
+      const setPts = (v) => { r.gap = Math.max(0, Math.min(91, Math.round((+v || 0) * 2) / 2)); keepScroll(draw); };
+      card.querySelectorAll('.pm').forEach((b) => (b.onclick = () => { fx.tick(); setPts((r.gap || 0) + +b.dataset.d); }));
       card.querySelector('#trPts').onchange = (e) => setPts(e.target.value);
-      card.querySelector('#trRange').oninput = (e) => { r.points = +e.target.value; card.querySelector('#trPts').value = r.points; };
-      card.querySelector('#trRange').onchange = (e) => setPts(e.target.value);
       card.querySelector('[data-a="cancel"]').onclick = () => { fx.tap(); modal.classList.remove('show'); };
       const del = card.querySelector('[data-a="del"]');
       if (del) del.onclick = () => { fx.tap(); game.rounds.splice(editIdx, 1); saveGame(game); modal.classList.remove('show'); render(); };
