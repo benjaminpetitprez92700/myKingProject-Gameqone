@@ -904,3 +904,13 @@ h1, h2 { margin: 0; }
   .modal .card h2 { font-size: 1.2rem; }
 }
 .en-blank { letter-spacing: 1px; color: var(--accent); }
+/* traduction : info-bulle et bouton */
+.en-tip { position: fixed; z-index: 70; max-width: min(420px, calc(100vw - 16px)); background: #fffdf3; color: #1b1530; border-radius: 14px; padding: 10px 12px; box-shadow: 0 12px 30px rgba(0,0,0,.5); font-size: .95rem; line-height: 1.4; animation: pop .15s ease-out; }
+.en-tip-w { margin-bottom: 4px; } .en-tip-w b { color: #1f3a93; }
+.en-tip-s { color: #3a2f12; }
+.en-tip small { display: block; margin-top: 6px; color: #8a8270; font-size: .7rem; }
+.en-trb { border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: var(--text); border-radius: 10px; padding: 6px 12px; font-weight: 800; cursor: pointer; margin: 6px 0; }
+.en-trp { color: #ffd9a0 !important; font-style: italic; margin-top: -2px !important; border-left: 3px solid #ffbe0b; padding-left: 8px; }
+.en-tiphint { color: var(--muted); font-size: .82rem; text-align: center; margin: 0; }
+.en-root { -webkit-touch-callout: none; }
+.en-root .en-q, .en-root .en-text, .en-root .en-opts button, .en-root .en-front, .en-root .en-back, .en-root .en-exl { -webkit-user-select: none; user-select: none; }

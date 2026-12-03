@@ -129,7 +129,7 @@ function audio(el, ex) {
   el.querySelectorAll('.en-play').forEach((b) => (b.onclick = () => play(+b.dataset.rate)));
   if (!ex.noAuto) setTimeout(() => play(1), 250);
 }
-const transcript = (ex) => `<details class="en-trans"><summary>Afficher le texte</summary>${ex.dlg ? ex.dlg.map((l) => `<p><b>${esc(l.name || l.who)} :</b> ${esc(l.t)}</p>`).join('') : `<p>${esc(ex.say)}</p>`}</details>`;
+const transcript = (ex) => `<details class="en-trans"><summary>Afficher le texte</summary><button class="en-trb">🇫🇷 Traduire</button>${ex.dlg ? ex.dlg.map((l) => `<p><b>${esc(l.name || l.who)} :</b> ${esc(l.t)}</p>`).join('') : `<p>${esc(ex.say)}</p>`}</details>`;
 
 R.listen = (el, ex, done) => {
   // options lues à voix haute (TOEIC partie 2) : seules les lettres sont affichées, dans un ordre mélangé
@@ -303,7 +303,7 @@ export function runSession(root, items, { title = '', fx, onEnd, onResult, count
     root.innerHTML = `<div class="en-sess">
       <div class="en-bar"><i style="width:${((counter ? counter.i : k) / (counter ? counter.n : list.length)) * 100}%"></i></div>
       <div class="en-meta"><span>${esc(title)}</span><span>${counter ? `${counter.i + 1} / ${counter.n}` : `${k + 1} / ${list.length}`}</span></div>
-      ${ex.ctx ? `<details class="en-ctx" ${ex.first || window.innerWidth >= 900 ? 'open' : ''}><summary>📖 ${esc(ex.ctx.title || 'Le texte')}</summary><div class="en-text">${ex.ctx.text.split('\n').map((p) => `<p>${md(p)}</p>`).join('')}</div></details>` : ''}
+      ${ex.ctx ? `<details class="en-ctx" ${ex.first || window.innerWidth >= 900 ? 'open' : ''}><summary>📖 ${esc(ex.ctx.title || 'Le texte')}</summary><div class="en-text">${ex.ctx.text.split('\n').map((p) => `<p>${md(p)}</p>`).join('')}</div><button class="en-trb">🇫🇷 Traduire</button></details>` : ''}
       ${ex.intro ? `<div class="en-hint">${md(ex.intro)}</div>` : ''}
       <div class="en-ex"></div><div class="en-fb"></div></div>`;
     root.scrollTop = 0; root.closest('.screen')?.scrollTo?.(0, 0);

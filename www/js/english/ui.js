@@ -2,6 +2,7 @@
 // tests TOEIC, entraînement libre, carnet de révision, progrès et réglages).
 import { runSession, esc, md, expand, skillOf } from './engine.js';
 import { setVoice, ACCENTS, sayOne, stopSpeech } from './speech.js';
+import { enableTranslate, toggleBlockTr, loadTr } from './translate.js';
 import * as P from './progress.js';
 import { LESSONS, LESSON_CATS } from './data/lessons.js';
 import { THEMES } from './data/themes.js';
@@ -39,6 +40,9 @@ function pick(d, sk, n, stretch = 0) {
 
 export function mountEnglish({ root, title, getData, saveData, fx, name, onExit }) {
   let d = P.migrate(getData());
+  enableTranslate(root);
+  root.addEventListener('click', (e) => { const b = e.target.closest('.en-trb'); if (!b) return; e.preventDefault(); e.stopPropagation(); toggleBlockTr(b.closest('.en-ctx, .en-trans, .en-lesson, .en-page') || root, b); });
+  setTimeout(loadTr, 1500); // prépare les traductions en arrière-plan
   setVoice(d.settings);
   const save = () => { P.snapshot(d); saveData(d); };
   const views = []; let session = null;
@@ -116,6 +120,7 @@ export function mountEnglish({ root, title, getData, saveData, fx, name, onExit 
         <button data-go="notebook"><span>📒</span><b>Carnet</b><small>${due ? `<b class="en-due">${due} à revoir</b>` : `${Object.keys(d.srs).length} fiches`}</small></button>
         <button data-go="stats"><span>📈</span><b>Progrès</b><small>Courbes, badges, statistiques</small></button>
       </div>
+      <p class="en-tiphint">💡 <b>Appui long</b> sur un mot anglais (clic droit sur ordinateur) pour voir sa traduction et celle de la phrase.</p>
       <button class="btn ghost en-set" data-go="settings">⚙️ Voix et réglages</button>
       ${d.placed ? '<button class="btn ghost en-set" data-go="placement">🎯 Refaire le test de niveau</button>' : ''}
     </div>`;
@@ -189,7 +194,7 @@ export function mountEnglish({ root, title, getData, saveData, fx, name, onExit 
   V.lesson = (id) => {
     const L = LESSONS.find((l) => l.id === id);
     setTitle(L.title);
-    root.innerHTML = `<div class="en-page en-lesson"><div class="en-tagline"><span class="en-tag ${L.lvl}">${L.lvl}</span> ${esc(LESSON_CATS[L.cat].name)}</div><h2>${esc(L.title)}</h2>${lessonBody(L.body)}
+    root.innerHTML = `<div class="en-page en-lesson"><div class="en-tagline"><span class="en-tag ${L.lvl}">${L.lvl}</span> ${esc(LESSON_CATS[L.cat].name)}</div><h2>${esc(L.title)}</h2><p class="en-tiphint">💡 Appui long sur un exemple anglais pour le traduire.</p>${lessonBody(L.body)}
       <button class="btn primary en-sticky" data-a="ex">✏️ S'entraîner (${expand(L.ex).length} exercices)</button></div>`;
     root.querySelectorAll('[data-say]').forEach((b) => (b.onclick = () => sayOne(b.dataset.say)));
     root.querySelector('[data-a="ex"]').onclick = () => { fx?.tap(); go('lessonEx', id); };
