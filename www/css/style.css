@@ -492,7 +492,8 @@ h1, h2 { margin: 0; }
 .seg.wrap { flex-wrap: wrap; }
 .seg.wrap button { flex: 1 1 auto; min-width: 70px; color: var(--text); }
 .seg.players button { min-width: 30%; }
-.pts-row { display: flex; gap: 6px; align-items: center; }
+.pts-row { display: flex; gap: 10px; align-items: center; }
+.pts-row span { font-weight: 700; color: var(--muted, #888); }
 .pts-row input { flex: 1; min-width: 0; text-align: center; font-size: 1.4rem; font-weight: 900; padding: 10px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg2); color: var(--text); -webkit-user-select: text; user-select: text; }
 .pm { border: 0; background: rgba(255,255,255,.1); color: #fff; border-radius: 10px; padding: 12px 8px; font-weight: 800; min-width: 44px; cursor: pointer; }
 .tr-form input[type=range] { width: 100%; margin: 10px 0 0; accent-color: var(--accent); }
