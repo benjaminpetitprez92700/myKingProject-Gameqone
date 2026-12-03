@@ -1,9 +1,9 @@
 // Écrans du compteur de tarot : saisie des joueurs, feuille de marque, saisie d'une manche, podium.
-import { CONTRACTS, REQUIRED, POIGNEES, scoreRound, totals } from './tarot.js';
+import { CONTRACTS, REQUIRED, POIGNEES, HOUSE, PETIT_AU_BOUT, scoreRound, totals } from './tarot.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => (n > 0 ? '+' : '') + n;
-const CONTRACT_ICON = { petite: 'P', garde: 'G', sans: 'GS', contre: 'GC' };
+const CONTRACT_ICON = { petite: 'P', pousse: 'Po', garde: 'G', sans: 'GS', contre: 'GC' };
 
 export function mountTarot({ root, modal, getGame, saveGame, defaultNames, fx, confetti }) {
   let view = getGame() ? (getGame().finished ? 'podium' : 'sheet') : 'setup';
@@ -64,30 +64,31 @@ export function mountTarot({ root, modal, getGame, saveGame, defaultNames, fx, c
   // ---------- Saisie d'une manche ----------
   function openRound(game, editIdx = null) {
     const P = game.players;
-    const r = editIdx != null ? { ...game.rounds[editIdx] } : { taker: null, partner: undefined, contract: 'garde', bouts: 1, points: 51, petit: 'none', poignee: 'none', chelem: 'none' };
+    const r = editIdx != null ? { ...game.rounds[editIdx] } : { v: 2, taker: null, partner: undefined, contract: 'garde', bouts: 1, points: 51, petit: 'none', poignee: 'none', poigneeBy: null, chelem: 'none' };
     const card = modal.querySelector('.card');
     const seg = (key, items, cls = '') => `<div class="seg wrap ${cls}" data-k="${key}">${items.map(([v, l]) => `<button data-v="${v}" class="${String(r[key]) === String(v) ? 'sel' : ''}">${l}</button>`).join('')}</div>`;
     const draw = () => {
-      const ready = r.taker != null && r.partner !== undefined;
+      const ready = r.taker != null && r.partner !== undefined && (!r.poignee || r.poignee === 'none' || r.poigneeBy != null);
       const res = ready ? scoreRound(r) : null;
       card.innerHTML = `
         <h2>${editIdx != null ? `Manche ${editIdx + 1}` : 'Nouvelle manche'}</h2>
         <div class="tr-form">
           <h4>Qui a pris ?</h4>${seg('taker', P.map((p, i) => [i, esc(p)]), 'players')}
           <h4>Avec qui ? <small>(roi appelé)</small></h4>${seg('partner', [...P.map((p, i) => [i, esc(p)]), ['null', 'Seul']], 'players')}
-          <h4>Contrat</h4>${seg('contract', CONTRACTS.map((c) => [c.id, `${c.name} <small>×${c.mult}</small>`]))}
+          <h4>Contrat</h4>${seg('contract', CONTRACTS.map((c) => [c.id, `${c.name} <small>${HOUSE[c.id]}</small>`]))}
           <h4>Bouts de l'attaque <small>(petit, 21, excuse)</small></h4>${seg('bouts', [0, 1, 2, 3].map((b) => [b, `${b} <small>· ${REQUIRED[b]} pts</small>`]))}
           <h4>Points faits par l'attaque</h4>
-          <div class="pts-row"><button class="pm" data-d="-5">−5</button><button class="pm" data-d="-1">−1</button>
-            <input type="number" min="0" max="91" step="1" value="${r.points}" id="trPts"><button class="pm" data-d="1">+1</button><button class="pm" data-d="5">+5</button></div>
-          <input type="range" min="0" max="91" step="1" value="${r.points}" id="trRange">
-          <h4>Petit au bout</h4>${seg('petit', [['none', 'Non'], ['att', 'Attaque'], ['def', 'Défense']])}
+          <div class="pts-row"><button class="pm" data-d="-5">−5</button><button class="pm" data-d="-1">−1</button><button class="pm" data-d="-0.5">−½</button>
+            <input type="number" min="0" max="91" step="0.5" value="${r.points}" id="trPts"><button class="pm" data-d="0.5">+½</button><button class="pm" data-d="1">+1</button><button class="pm" data-d="5">+5</button></div>
+          <input type="range" min="0" max="91" step="0.5" value="${r.points}" id="trRange">
+          <h4>Petit au bout <small>(qui l'a mené au bout ? +${PETIT_AU_BOUT} payés par chacun)</small></h4>${seg('petit', [['none', 'Personne'], ...P.map((p, i) => [i, esc(p)])], 'players')}
           <h4>Poignée</h4>${seg('poignee', Object.keys(POIGNEES).map((k) => [k, k === 'none' ? 'Aucune' : `${k[0].toUpperCase() + k.slice(1)} <small>${POIGNEES[k]}</small>`]))}
+          ${r.poignee && r.poignee !== 'none' ? `<h4>Qui a montré la poignée ?</h4>${seg('poigneeBy', P.map((p, i) => [i, esc(p)]), 'players')}` : ''}
           <h4>Chelem</h4>${seg('chelem', [['none', 'Non'], ['annonceReussi', 'Annoncé réussi'], ['nonAnnonceReussi', 'Non annoncé réussi'], ['annonceChute', 'Annoncé chuté']])}
         </div>
         <div class="tr-preview ${res ? (res.made ? 'ok' : 'ko') : ''}">
-          ${res ? `<b>${res.made ? `Contrat réussi de ${res.diff}` : `Chuté de ${-res.diff}`}</b> <span class="muted">(${res.need} points requis)</span>
-            <div class="pv">${P.map((p, i) => `<span><i>${esc(p)}</i><b class="${res.scores[i] < 0 ? 'neg' : 'pos'}">${fmt(res.scores[i])}</b></span>`).join('')}</div>` : '<span class="muted">Choisis le preneur et son partenaire.</span>'}
+          ${res ? `<b>${res.made ? `Contrat réussi de ${res.diff}` : `Chuté de ${-res.diff}`}</b> <span class="muted">(${res.need} points requis · ${CONTRACTS.find((c) => c.id === r.contract).name} ${res.value} + écart arrondi ${res.ecart} = ${res.value + res.ecart})</span>
+            <div class="pv">${P.map((p, i) => `<span><i>${esc(p)}</i><b class="${res.scores[i] < 0 ? 'neg' : 'pos'}">${fmt(res.scores[i])}</b></span>`).join('')}</div>` : `<span class="muted">${r.taker == null || r.partner === undefined ? 'Choisis le preneur et son partenaire.' : 'Choisis qui a montré la poignée.'}</span>`}
         </div>
         <div class="tr-actions">
           ${editIdx != null ? '<button class="btn danger" data-a="del">Supprimer</button>' : ''}
@@ -97,9 +98,10 @@ export function mountTarot({ root, modal, getGame, saveGame, defaultNames, fx, c
       card.querySelectorAll('.seg[data-k] button').forEach((b) => (b.onclick = () => {
         const k = b.parentElement.dataset.k; let v = b.dataset.v;
         v = v === 'null' ? null : /^\d+$/.test(v) ? +v : v;
+        if (k === 'poignee' && v !== 'none' && r.poigneeBy == null) r.poigneeBy = r.taker;
         r[k] = v; fx.tick(); keepScroll(draw);
       }));
-      const setPts = (v) => { r.points = Math.max(0, Math.min(91, Math.round(+v || 0))); keepScroll(draw); };
+      const setPts = (v) => { r.points = Math.max(0, Math.min(91, Math.round((+v || 0) * 2) / 2)); keepScroll(draw); };
       card.querySelectorAll('.pm').forEach((b) => (b.onclick = () => { fx.tick(); setPts(r.points + +b.dataset.d); }));
       card.querySelector('#trPts').onchange = (e) => setPts(e.target.value);
       card.querySelector('#trRange').oninput = (e) => { r.points = +e.target.value; card.querySelector('#trPts').value = r.points; };

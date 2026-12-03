@@ -1,7 +1,8 @@
-// Compteur de points pour le tarot à 5 joueurs (règles officielles FFT).
+// Compteur de points pour le tarot à 5 joueurs (méthode de la maison ; anciennes manches au barème FFT).
 
 export const CONTRACTS = [
   { id: 'petite', name: 'Petite', mult: 1 },
+  { id: 'pousse', name: 'Pousse', mult: 2 },
   { id: 'garde', name: 'Garde', mult: 2 },
   { id: 'sans', name: 'Garde sans', mult: 4 },
   { id: 'contre', name: 'Garde contre', mult: 6 },
@@ -10,10 +11,44 @@ export const REQUIRED = [56, 51, 41, 36];               // points à faire selon
 export const POIGNEES = { none: 0, simple: 20, double: 30, triple: 40 };
 export const CHELEMS = { none: 0, annonceReussi: 400, nonAnnonceReussi: 200, annonceChute: -200 };
 
+// Méthode de la maison (manches enregistrées avec v: 2) :
+// contrat (Petite 10, Pousse 20, Garde 40, Garde sans 80, Garde contre 160) + écart arrondi à la dizaine
+// (4,5 → 0 ; 5 → 10). Le preneur marque double, son partenaire simple, chaque défenseur paie.
+// Annonces (poignée, petit au bout, chelem) : seul celui qui l'a marque la prime, payée par chacun des autres.
+export const HOUSE = { petite: 10, pousse: 20, garde: 40, sans: 80, contre: 160 };
+export const PETIT_AU_BOUT = 10;
+export const roundTen = (x) => Math.round(Math.abs(x) / 10 + 1e-9) * 10;
+
+// prime d'annonce : le joueur la gagne de chacun des autres
+function bonus(scores, who, value) {
+  if (who == null || !value) return;
+  scores.forEach((_, i) => { scores[i] += i === who ? value * (scores.length - 1) : -value; });
+}
+
 // Calcule les points de chaque joueur pour une manche.
-// r = { taker, partner (index ou null = seul), contract, bouts, points, petit ('none'|'att'|'def'), poignee, chelem }
+// r = { v, taker, partner (index ou null = seul), contract, bouts, points, petit (index du joueur ou 'none'),
+//       poignee, poigneeBy (index), chelem }
 export function scoreRound(r, n = 5) {
-  const c = CONTRACTS.find((x) => x.id === r.contract);
+  if (r.v !== 2) return scoreLegacy(r, n);
+  const need = REQUIRED[r.bouts];
+  const diff = r.points - need;
+  const made = diff >= 0;
+  const sign = made ? 1 : -1;
+  const ecart = roundTen(diff);
+  const att = sign * (HOUSE[r.contract] + ecart);
+  const scores = new Array(n).fill(-att);
+  const alone = r.partner == null || r.partner === r.taker;
+  if (alone) scores[r.taker] = att * (n - 1);
+  else { scores[r.taker] = att * 2; scores[r.partner] = att; }
+  if (r.petit != null && r.petit !== 'none') bonus(scores, +r.petit, PETIT_AU_BOUT);
+  if (r.poignee && r.poignee !== 'none') bonus(scores, r.poigneeBy ?? r.taker, POIGNEES[r.poignee]);
+  if (r.chelem && r.chelem !== 'none') bonus(scores, r.taker, CHELEMS[r.chelem]);
+  return { scores, made, diff, need, att, ecart, value: HOUSE[r.contract] };
+}
+
+// anciennes manches (avant la méthode de la maison) : calcul FFT d'origine, inchangé
+function scoreLegacy(r, n = 5) {
+  const c = CONTRACTS.find((x) => x.id === r.contract) || CONTRACTS[1];
   const need = REQUIRED[r.bouts];
   const diff = r.points - need;
   const made = diff >= 0;
@@ -27,7 +62,7 @@ export function scoreRound(r, n = 5) {
   const alone = r.partner == null || r.partner === r.taker;
   if (alone) scores[r.taker] = att * (n - 1);
   else { scores[r.taker] = att * 2; scores[r.partner] = att; }
-  return { scores, made, diff, need, att, mult: c.mult };
+  return { scores, made, diff, need, att, ecart: Math.round(Math.abs(diff)), value: (25) * c.mult };
 }
 
 export function totals(game) {
