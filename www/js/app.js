@@ -20,6 +20,7 @@ import { OPS, MATH_LEVELS, DICTEE_LEVELS, runQuiz, speak } from './learn/quiz.js
 import { playIntro } from './intro.js';
 import { showTutorial } from './tutorial.js';
 import { mountEnglish } from './english/ui.js';
+import { playEnglishIntro } from './english/intro.js';
 import { playSong, setMusicOn, isMusicOn } from './music.js';
 import { fx, setPrefs, unlockAudio, audio } from './fx.js';
 
@@ -594,6 +595,7 @@ function showQuizResult({ ok, total, stars, secs }) {
 // ---------- Anglais ----------
 let english = null;
 function openEnglish() {
+  playEnglishIntro();
   english = mountEnglish({
     root: $('enBody'), title: $('enTitle'), fx, name: prof().name,
     getData: () => prof().english, saveData: (d) => store.updateProfile(prof().id, { english: d }),

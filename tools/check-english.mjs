@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'url';
 const B = new URL('../www/js/english/data/', import.meta.url).href;
-const FILE = process.argv[2] || ''; // filtre optionnel : ne montrer que les problèmes d'un fichier (ex : themes_a)
+const FILE = process.argv.slice(2).find((a) => !a.startsWith('--')) || ''; // filtre optionnel : ne montrer que les problèmes d'un fichier (ex : themes_a)
 const SRC = {};
 const { LESSONS } = await import(B + 'lessons.js');
 const { THEMES } = await import(B + 'themes.js');
