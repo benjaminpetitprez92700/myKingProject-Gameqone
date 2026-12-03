@@ -287,3 +287,4 @@ body.eclair .setup-btns .sbtn { flex: 1 1 0; min-width: 0; font-size: .9rem; }
 .duel-stamp.g { color: #3ddc84; } .duel-stamp.b { color: #ff5a4f; } .duel-stamp.n { color: #ffd34d; }
 @keyframes stampIn { to { opacity: 1; transform: translateX(-50%) rotate(-8deg) scale(1); } }
 .duel-stamp { top: 6%; font-size: clamp(1.1rem, 4vw, 1.7rem); padding: 2px 12px; border-width: 4px; }
+.ec-arena { flex-basis: 100%; }

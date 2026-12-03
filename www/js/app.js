@@ -94,7 +94,7 @@ const GAMES = [
   { id: 'rami', name: 'Rami à Contrats', tag: 'Brelans, suites et 6 contrats', cls: 'g-rami', badge: 'NOUVEAU' },
   { id: 'golfcards', name: 'Cartes Cachées', tag: 'Le moins de points gagne (Golf)', cls: 'g-golfcards', badge: 'NOUVEAU' },
   { id: 'tower', name: 'Défense du Royaume', tag: 'Tower defense : protège ton château', cls: 'g-tower', badge: 'NOUVEAU' },
-  { id: 'stratego', name: 'Guerre Éclair', tag: 'Prends le drapeau et le plan secret', cls: 'g-stratego', badge: 'NOUVEAU' },
+  { id: 'stratego', name: 'Guerre Éclair', tag: '3D · 48 figurines · 4 niveaux d\'ordi · en ligne', cls: 'g-stratego', badge: 'NOUVEAU' },
   { id: 'english', name: "The King's English", tag: 'Anglais avancé : écoute, lecture, écriture, TOEIC', cls: 'g-english wide', badge: 'NOUVEAU' },
   { id: 'math', name: 'Calcul mental', tag: 'Additions, soustractions, tables', cls: 'g-math', badge: 'NOUVEAU' },
   { id: 'dictee', name: 'Dictée', tag: 'Écoute le mot et écris-le', cls: 'g-dictee', badge: 'NOUVEAU' },
@@ -410,6 +410,7 @@ $('gameGrid').onclick = (e) => {
   else if (id === 'tower') show('scr-tower');
   else if (id === 'dictee') show('scr-dictee');
   else if (id === 'english') { show('scr-english'); openEnglish(); }
+  else if (id === 'stratego') { try { sessionStorage.setItem('kga.noIntro', '1'); } catch (e) {} location.href = `eclair/index.html?from=arena&name=${encodeURIComponent(prof().name)}`; }
   else { curArena = id; show('scr-mode'); }
 };
 
@@ -822,7 +823,8 @@ function startIntro() {
 (async () => {
   await store.load();
   applyPrefs();
-  startIntro();
+  let skip = false; try { skip = sessionStorage.getItem('kga.noIntro') === '1'; sessionStorage.removeItem('kga.noIntro'); } catch (e) {}
+  if (skip && store.current()) { stack = ['scr-profiles']; show('scr-hub'); } else startIntro();
   window.Capacitor?.Plugins?.SplashScreen?.hide?.();
 })();
 

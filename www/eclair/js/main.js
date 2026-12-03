@@ -28,6 +28,15 @@ function seg(id, key) {
   paint();
 }
 
+// ouvert depuis King Game Arena : on reprend le nom du profil et on propose le retour à l'arène
+const QS = new URLSearchParams(location.search);
+const FROM_ARENA = QS.has('from') || !!window.Capacitor?.isNativePlatform?.();
+if (QS.get('name') && !S.name) { S.name = QS.get('name').slice(0, 16); save(); }
+if (FROM_ARENA) {
+  const b = document.createElement('button'); b.className = 'btn ghost ec-arena'; b.textContent = '🏠 Retour à King Game Arena';
+  b.onclick = () => { try { sessionStorage.setItem('kga.noIntro', '1'); } catch (e) {} location.href = '../index.html'; };
+  document.querySelector('.ec-foot')?.appendChild(b);
+}
 $('myName').value = S.name; $('p2Name').value = S.p2;
 $('myName').oninput = (e) => { S.name = e.target.value.trim(); save(); };
 $('p2Name').oninput = (e) => { S.p2 = e.target.value.trim(); save(); };
