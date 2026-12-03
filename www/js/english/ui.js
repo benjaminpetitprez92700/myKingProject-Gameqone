@@ -113,7 +113,7 @@ export function mountEnglish({ root, title, getData, saveData, fx, name, onExit 
       <button class="en-cta mission" data-go="mission"><span>${missionDone ? '✅' : '🚀'}</span><b>Mission du jour</b><small>${missionDone ? 'Faite ! Tu peux en refaire une.' : `≈ 12 min · révisions${due ? ` (${due})` : ''} + tes points faibles + un défi`}</small></button>
       <div class="en-gauges">${Object.entries(P.SKILLS).map(([k, s]) => `<div class="en-g" data-go="train" data-sk="${k}"><span>${s.icon}</span><div><b>${s.name}</b><div class="en-gbar"><i style="width:${d.skills[k]}%;background:${s.color}"></i></div></div><em>${P.cefr(d.skills[k])}</em></div>`).join('')}</div>
       <div class="en-tiles">
-        <button data-go="lessons"><span>🎓</span><b>Leçons</b><small>Grammaire, orthographe, vocabulaire, prononciation</small></button>
+        <button data-go="lessons"><span>🎓</span><b>Leçons</b><small>Grammaire, vocabulaire, prononciation, anglais pro, conversation</small></button>
         <button data-go="themes"><span>🌍</span><b>Thèmes</b><small>Textes, audios, vocabulaire et rédaction</small></button>
         <button data-go="toeic"><span>📜</span><b>Tests TOEIC</b><small>Écoute + lecture, score sur 990</small></button>
         <button data-go="train"><span>🏋️</span><b>Entraînement</b><small>Choisis une compétence</small></button>
@@ -178,10 +178,19 @@ export function mountEnglish({ root, title, getData, saveData, fx, name, onExit 
   };
 
   // ---------- Leçons ----------
+  let lessonCat = 'gram', lessonLvl = 'all';
   V.lessons = () => {
     setTitle('Leçons');
-    root.innerHTML = `<div class="en-page">${Object.entries(LESSON_CATS).map(([c, info]) => `<h3 class="en-h">${info.icon} ${info.name}</h3><div class="en-list">${LESSONS.filter((l) => l.cat === c).map((l) => `<button data-l="${l.id}"><span class="en-tag ${l.lvl}">${l.lvl}</span><div><b>${esc(l.title)}</b><small>${esc(l.sub || '')}</small></div><em class="en-st">${stars(d.done['l:' + l.id] || 0)}</em></button>`).join('')}</div>`).join('')}</div>`;
+    const doneIn = (list) => list.filter((l) => d.done['l:' + l.id]).length;
+    const inCat = LESSONS.filter((l) => l.cat === lessonCat), shown = inCat.filter((l) => lessonLvl === 'all' || l.lvl === lessonLvl);
+    root.innerHTML = `<div class="en-page">
+      <div class="en-chips">${Object.entries(LESSON_CATS).map(([c, info]) => { const l = LESSONS.filter((x) => x.cat === c); return `<button data-cat="${c}" class="${c === lessonCat ? 'sel' : ''}">${info.icon} ${info.name} <small>${doneIn(l)}/${l.length}</small></button>`; }).join('')}</div>
+      <div class="en-chips lv">${['all', 'B1', 'B2', 'C1', 'C2'].map((v) => `<button data-lv="${v}" class="${v === lessonLvl ? 'sel' : ''}">${v === 'all' ? 'Tous niveaux' : v}</button>`).join('')}</div>
+      <h3 class="en-h">${LESSON_CATS[lessonCat].icon} ${LESSON_CATS[lessonCat].name}</h3>
+      <div class="en-list">${shown.map((l) => `<button data-l="${l.id}"><span class="en-tag ${l.lvl}">${l.lvl}</span><div><b>${esc(l.title)}</b><small>${esc(l.sub || '')}</small></div><em class="en-st">${stars(d.done['l:' + l.id] || 0)}</em></button>`).join('') || '<p class="en-hint">Aucune leçon à ce niveau dans cette catégorie.</p>'}</div></div>`;
     root.querySelectorAll('[data-l]').forEach((b) => (b.onclick = () => { fx?.tap(); go('lesson', b.dataset.l); }));
+    root.querySelectorAll('[data-cat]').forEach((b) => (b.onclick = () => { fx?.tap(); lessonCat = b.dataset.cat; V.lessons(); }));
+    root.querySelectorAll('[data-lv]').forEach((b) => (b.onclick = () => { fx?.tap(); lessonLvl = b.dataset.lv; V.lessons(); }));
   };
   const lessonBody = (txt) => txt.trim().split('\n').map((l) => {
     if (l.startsWith('## ')) return `<h3>${md(l.slice(3))}</h3>`;

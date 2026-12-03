@@ -972,3 +972,9 @@ h1, h2 { margin: 0; }
 .tr-big .seg button { padding: 12px 6px; font-size: 1rem; }
 .tr-won button[data-v="1"].sel { background: #2ecc71; color: #06231a; } .tr-won button[data-v="0"].sel { background: #ff5a4f; color: #fff; }
 .tarot-quick { position: sticky; bottom: calc(var(--safe-b) + 10px); z-index: 2; }
+
+.en-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.en-chips button { border: 1.5px solid rgba(255,255,255,.15); background: rgba(255,255,255,.05); color: var(--text); border-radius: 99px; padding: 7px 12px; font-weight: 700; font-size: .88rem; cursor: pointer; }
+.en-chips button small { opacity: .7; margin-left: 2px; }
+.en-chips button.sel { background: #ffd34d; color: #1b1530; border-color: #ffd34d; }
+.en-chips.lv button { padding: 5px 10px; font-size: .8rem; }
