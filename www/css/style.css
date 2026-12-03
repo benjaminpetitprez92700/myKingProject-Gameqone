@@ -903,3 +903,4 @@ h1, h2 { margin: 0; }
   .modal.tuto .tuto-head { grid-area: head; } .modal.tuto .tuto-art { grid-area: art; align-self: center; } .modal.tuto .tuto-title { grid-area: title; margin: 4px 0; } .modal.tuto .tuto-text { grid-area: text; } .modal.tuto .tuto-dots { grid-area: dots; } .modal.tuto .tuto-nav { grid-area: nav; }
   .modal .card h2 { font-size: 1.2rem; }
 }
+.en-blank { letter-spacing: 1px; color: var(--accent); }

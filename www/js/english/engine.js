@@ -5,7 +5,7 @@ import { sayOne, sayDialogue, stopSpeech } from './speech.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // mise en forme légère : **gras**, _italique_
-export const md = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/_(.+?)_/g, '<i>$1</i>').replace(/\n/g, '<br>');
+export const md = (s) => esc(s).replace(/_{3,}/g, '\u0001').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/_(.+?)_/g, '<i>$1</i>').replace(/\u0001/g, '<span class="en-blank">_____</span>').replace(/\n/g, '<br>');
 export const norm = (s) => String(s || '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[“”]/g, '"').replace(/[.!?;:,"]+/g, ' ').replace(/\s+/g, ' ').trim();
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const words = (s) => s.split(/\s+/).filter(Boolean);
