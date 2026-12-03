@@ -848,6 +848,23 @@ h1, h2 { margin: 0; }
 .en-grade { display: flex; gap: 8px; } .en-grade button { flex: 1; border: 2px solid; border-radius: 12px; padding: 10px 4px; color: #fff; font-weight: 800; cursor: pointer; }
 .en-report { display: flex; flex-direction: column; gap: 6px; background: rgba(255,255,255,.05); border-radius: 12px; padding: 10px; } .en-report p { margin: 2px 0; } .en-model { background: rgba(6,214,160,.12); border-radius: 10px; padding: 8px 10px; line-height: 1.5; }
 .en-grid { display: flex; flex-direction: column; gap: 4px; } .en-grid span { font-size: .88rem; }
+/* nouveaux types d'exercices */
+.en-cloze { line-height: 2.2; } .en-cloze p { margin: 4px 0 10px; }
+.en-sel { background: rgba(0,0,0,.35); color: #fff; border: 2px solid rgba(255,211,77,.5); border-radius: 8px; padding: 4px 6px; font-size: .95rem; font-family: inherit; max-width: 100%; }
+.en-sel option { background: #1d1440; }
+.en-corr { color: #2ecc71; margin-left: 4px; font-size: .9rem; }
+.en-rootw { display: inline-block; background: #ffd34d; color: #1b1530; font-weight: 900; letter-spacing: 1px; border-radius: 6px; padding: 1px 8px; }
+.en-sort { display: flex; flex-direction: column; gap: 8px; }
+.en-sort-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px; border-radius: 12px; border: 2px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); }
+.en-sort-row > span { font-weight: 700; flex: 1 1 140px; }
+.en-sort-row .seg button.right { outline: 2px solid #2ecc71; }
+.en-stress { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; margin: 14px 0; }
+.en-stress button { border: 2px solid rgba(255,255,255,.15); background: rgba(255,255,255,.06); color: var(--text); border-radius: 12px; padding: 14px 16px; font-size: 1.4rem; font-weight: 800; cursor: pointer; }
+.en-stress i { opacity: .4; font-style: normal; font-size: 1.4rem; }
+.en-shadow { font-size: 1.15rem; line-height: 1.5; background: rgba(255,255,255,.05); border-radius: 12px; padding: 12px; }
+.en-heard p { margin: 4px 0; font-size: .92rem; }
+.en-grade button.sel { box-shadow: 0 0 0 3px #ffd34d; }
+.en-area.shake { animation: shake .35s; }
 .en-timer { font-size: 1.4rem; font-weight: 900; text-align: center; color: var(--accent); }
 .en-result { background: var(--card); border-radius: 20px; padding: 20px 16px; text-align: center; display: flex; flex-direction: column; gap: 10px; }
 .en-big { font-size: 3rem; font-weight: 900; color: var(--accent); } .en-stars { font-size: 1.8rem; color: #ffd34d; letter-spacing: 4px; }

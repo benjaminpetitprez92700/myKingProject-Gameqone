@@ -1,3 +1,4 @@
+import { DRILLS2, DRILL_DESC2 } from './bank2.js';
 // Banque d'exercices : test de niveau (50 questions graduées) et ateliers ciblés.
 // Chaque question porte « why » (explication en français) ; les QCM portent aussi « ow » :
 // une explication par option, alignée sur « o » ('' pour la bonne réponse).
@@ -141,7 +142,7 @@ export const PLACEMENT = [
 const P = (w, a, why) => ({ t: 'pairs', sk: 'L', lvl: 'B2', w, a, why });
 const S = (s, bad, fix, why, lvl = 'B2') => ({ t: 'spot', sk: 'G', lvl, s, bad, fix, why });
 
-export const DRILL_DESC = {
+const DRILL_DESC1 = {
   'Erreurs de francophones': 'Les fautes que les natifs remarquent tout de suite',
   'Faux amis': 'Les mots qui piègent les Français',
   'Phrasal verbs': 'Les plus utiles, en contexte',
@@ -154,7 +155,7 @@ export const DRILL_DESC = {
   'Rédaction': 'Sujets d\'écriture avec modèle et auto-évaluation',
 };
 
-export const DRILLS = {
+const DRILLS1 = {
   'Erreurs de francophones': [
     S('I am agree with your proposal.', [1, 2], 'I agree with your proposal.', 'agree est un verbe : pas de « am ».'),
     S('She explained me the problem.', [1, 2], 'She explained the problem to me.', "explain something to someone : « explain » n'accepte pas de complément de personne direct (pas « explain me »)."),
@@ -395,3 +396,6 @@ Critics contend that a culture saturated with recycled imagery risks stifling or
     { t: 'write', sk: 'W', lvl: 'C2', prompt: 'Write a nuanced review of a book, film or exhibition, balancing praise and criticism.', min: 150, max: 240, must: ['at its best', 'falls short', 'nonetheless'], model: "The Tate's new retrospective of the photographer Dorothea Vale is ambitious, occasionally exhausting and, **at its best**, profoundly moving. Spread across eleven rooms, it traces her career from early street portraits to the vast landscapes of her final decade.\nThe early rooms are a triumph. Vale's ability to capture strangers in moments of unguarded vulnerability remains astonishing, and the curators have wisely kept the presentation sparse, letting the images speak.\nWhere the exhibition **falls short** is in its second half. The later landscapes, technically impressive though they are, are hung too densely, and the accompanying texts lapse into jargon that obscures rather than illuminates.\n**Nonetheless**, this is an essential show for anyone interested in photography: few artists have looked at ordinary people with such tenderness." },
   ],
 };
+
+export const DRILL_DESC = { ...DRILL_DESC1, ...DRILL_DESC2 };
+export const DRILLS = { ...DRILLS1, ...DRILLS2 };

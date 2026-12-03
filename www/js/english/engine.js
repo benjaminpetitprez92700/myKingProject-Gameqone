@@ -1,5 +1,6 @@
 // Moteur d'exercices : affiche une série d'exercices, corrige, explique, puis renvoie le bilan.
 // Types : mcq, gap, spot, order, match, listen, dict, diff, pairs, trans, rewrite, write, card,
+// cloze (texte à trous), wordform, sort (classer), stress (accent), fix (corriger), find (repérer), shadow (répéter), retell (résumer),
 // + groupes « read » (texte + questions), « listenset » (audio + questions) et « speed » (lecture chronométrée).
 import { sayOne, sayDialogue, stopSpeech } from './speech.js';
 
@@ -23,7 +24,7 @@ export function check(input, accepted, strict = false) {
   if (!strict && list.some((a) => a.length > 5 && lev(a, x) <= 1)) return 0.8;
   return 0;
 }
-const SKILL_OF = { listen: 'L', dict: 'L', diff: 'L', pairs: 'L', speed: 'R', trans: 'W', rewrite: 'W', write: 'W', match: 'V', card: 'V' };
+const SKILL_OF = { listen: 'L', dict: 'L', diff: 'L', pairs: 'L', speed: 'R', trans: 'W', rewrite: 'W', write: 'W', match: 'V', card: 'V', cloze: 'R', wordform: 'V', sort: 'V', stress: 'L', fix: 'G', find: 'R', shadow: 'L', retell: 'L' };
 
 // pièges classiques des francophones, repérés dans les textes libres
 export const FR_TRAPS = [
@@ -62,7 +63,7 @@ R.mcq = (el, ex, done) => {
 
 R.gap = (el, ex, done) => {
   const parts = ex.q.split('___');
-  el.innerHTML = `${ex.hint ? `<div class="en-hint">${md(ex.hint)}</div>` : ''}<div class="en-q en-gapline">${md(parts[0])}<input class="en-in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="…">${md(parts[1] || '')}</div><button class="btn primary en-check">Valider</button>`;
+  el.innerHTML = `${ex.hintHtml || ex.hint ? `<div class="en-hint">${ex.hintHtml || md(ex.hint)}</div>` : ''}<div class="en-q en-gapline">${md(parts[0])}<input class="en-in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="…">${md(parts[1] || '')}</div><button class="btn primary en-check">Valider</button>`;
   const inp = el.querySelector('input'); setTimeout(() => inp.focus(), 50);
   const go = () => {
     if (el.dataset.done) return; el.dataset.done = 1; inp.disabled = true;
@@ -274,6 +275,131 @@ R.speedread = (el, ex, done) => {
       clearInterval(tm); const s = (performance.now() - t0) / 1000, wpm = Math.round(n / (s / 60));
       done({ ok: true, part: 1, silent: true, wpm, answer: '', note: `Vitesse : ${wpm} mots/minute (un natif lit environ 230–300 mots/min).` });
     };
+  };
+};
+
+// ---------- Nouveaux types ----------
+// texte à trous (plusieurs blancs) : {1}, {2}… dans le texte ; chaque blanc = liste déroulante (o + a) ou saisie (a = réponses)
+R.cloze = (el, ex, done) => {
+  const html = md(ex.text).replace(/\{(\d+)\}/g, (m, n) => {
+    const g = ex.gaps[+n - 1]; if (!g) return m;
+    return g.o ? `<select class="en-sel" data-g="${+n - 1}"><option value="">…</option>${shuffle(g.o.map((o, i) => i)).map((i) => `<option value="${i}">${esc(g.o[i])}</option>`).join('')}</select>`
+      : `<input class="en-in" data-g="${+n - 1}" style="width:${Math.max(5, (g.a[0] || '').length + 2)}ch" autocomplete="off" autocapitalize="off" spellcheck="false">`;
+  });
+  el.innerHTML = `${ex.q ? `<div class="en-q">${md(ex.q)}</div>` : ''}<div class="en-text en-cloze">${html.split('<br>').map((p) => `<p>${p}</p>`).join('')}</div><button class="btn primary en-check">Valider</button>`;
+  el.querySelector('.en-check').onclick = () => {
+    if (el.dataset.done) return; el.dataset.done = 1;
+    let good = 0; const notes = [];
+    el.querySelectorAll('[data-g]').forEach((f) => {
+      const k = +f.dataset.g, g = ex.gaps[k];
+      const r = g.o ? (f.value !== '' && +f.value === g.a ? 1 : 0) : check(f.value, g.a, true);
+      const right = g.o ? g.o[g.a] : g.a[0];
+      f.disabled = true; f.classList.add(r ? 'good' : 'bad'); good += r;
+      if (!r) { if (g.o) f.insertAdjacentHTML('afterend', `<b class="en-corr">${esc(right)}</b>`); else f.value = right; notes.push(`**(${k + 1}) ${right}**${g.why ? ` : ${g.why}` : ''}`); }
+    });
+    const n = ex.gaps.length;
+    done({ ok: good >= n - (n > 4 ? 1 : 0), part: good / n, answer: '', note: notes.join('\n') });
+  };
+};
+
+// formation de mots : le mot de base est donné, il faut la bonne forme
+R.wordform = (el, ex, done) => R.gap(el, { ...ex, hintHtml: `Transforme le mot : <span class="en-rootw">${esc(ex.root)}</span>${ex.hint ? ` · ${md(ex.hint)}` : ''}` }, done);
+
+// classer : chaque élément va dans une catégorie (dénombrable/indénombrable, make/do, /s/ /z/ /ɪz/…)
+R.sort = (el, ex, done) => {
+  const order = shuffle(ex.items.map((x, i) => i)); const val = {};
+  el.innerHTML = `${ex.q ? `<div class="en-q">${md(ex.q)}</div>` : ''}<div class="en-sort">${order.map((i) => `<div class="en-sort-row" data-r="${i}"><span>${md(ex.items[i][0])}</span><div class="seg">${ex.cats.map((c, k) => `<button data-v="${k}">${md(c)}</button>`).join('')}</div></div>`).join('')}</div><button class="btn primary en-check" disabled>Valider</button>`;
+  const btn = el.querySelector('.en-check');
+  el.querySelector('.en-sort').onclick = (e) => {
+    const b = e.target.closest('[data-v]'); if (!b || el.dataset.done) return;
+    const row = b.closest('[data-r]'); val[row.dataset.r] = +b.dataset.v;
+    row.querySelectorAll('[data-v]').forEach((x) => x.classList.toggle('sel', x === b));
+    btn.disabled = Object.keys(val).length < ex.items.length;
+  };
+  btn.onclick = () => {
+    if (el.dataset.done) return; el.dataset.done = 1;
+    let good = 0; const notes = [];
+    el.querySelectorAll('[data-r]').forEach((row) => {
+      const i = +row.dataset.r, [txt, a, why] = ex.items[i], ok = val[i] === a; good += ok;
+      row.classList.add(ok ? 'good' : 'bad');
+      row.querySelectorAll('[data-v]').forEach((x) => { x.disabled = true; if (+x.dataset.v === a) x.classList.add('right'); });
+      if (!ok) notes.push(`**${txt.replace(/\*\*/g, '')}** → ${ex.cats[a]}${why ? ` : ${why}` : ''}`);
+    });
+    const n = ex.items.length;
+    done({ ok: good >= n - (n > 5 ? 1 : 0), part: good / n, answer: '', note: notes.join('\n') });
+  };
+};
+
+// accent tonique : on entend le mot, on touche la syllabe accentuée
+R.stress = (el, ex, done) => {
+  el.innerHTML = `${playBtn('Écouter le mot')}<div class="en-hint">Quelle syllabe est accentuée (prononcée plus fort) ?${ex.ctx ? ` <i>${md(ex.ctx)}</i>` : ''}</div><div class="en-stress">${ex.syl.map((s, i) => `<button data-i="${i}">${esc(s)}</button>`).join('<i>·</i>')}</div>`;
+  audio(el, { say: ex.say || ex.syl.join('') });
+  el.querySelector('.en-stress').onclick = (e) => {
+    const b = e.target.closest('[data-i]'); if (!b || el.dataset.done) return; el.dataset.done = 1;
+    const ok = +b.dataset.i === ex.a;
+    el.querySelectorAll('[data-i]').forEach((x) => { x.disabled = true; if (+x.dataset.i === ex.a) x.classList.add('good'); });
+    if (!ok) b.classList.add('bad');
+    done({ ok, part: ok ? 1 : 0, answer: ex.syl.map((s, i) => (i === ex.a ? s.toUpperCase() : s)).join('·') });
+  };
+};
+
+// corriger la phrase : on réécrit la phrase fautive directement
+R.fix = (el, ex, done) => {
+  freeText(el, ex, done, `<div class="en-hint">${md(ex.task || 'Cette phrase contient une ou plusieurs fautes : corrige-la directement dans la case.')}</div>`);
+  const ta = el.querySelector('textarea'); ta.value = ex.s;
+  const btn = el.querySelector('.en-check'), go = btn.onclick;
+  btn.onclick = () => { if (norm(ta.value) === norm(ex.s) && !ex.a.some((x) => norm(x) === norm(ex.s))) { ta.classList.add('shake'); setTimeout(() => ta.classList.remove('shake'), 400); return; } go(); };
+};
+
+// trouver dans le texte : toucher le mot qui correspond à la définition
+R.find = (el, ex, done) => {
+  const w = words(ex.text), targets = [].concat(ex.w).map((x) => norm(x).replace(/[^a-z0-9'-]/g, ''));
+  const clean = (x) => norm(x).replace(/[^a-z0-9'-]/g, '');
+  el.innerHTML = `<div class="en-q">${md(ex.q)}</div><div class="en-spot en-find">${w.map((x, i) => `<button data-i="${i}">${esc(x)}</button>`).join('')}</div>`;
+  el.querySelector('.en-find').onclick = (e) => {
+    const b = e.target.closest('[data-i]'); if (!b || el.dataset.done) return; el.dataset.done = 1;
+    const ok = targets.includes(clean(w[+b.dataset.i]));
+    el.querySelectorAll('[data-i]').forEach((x) => { x.disabled = true; if (targets.includes(clean(w[+x.dataset.i]))) x.classList.add('good'); });
+    if (!ok) b.classList.add('bad');
+    done({ ok, part: ok ? 1 : 0, answer: [].concat(ex.w)[0] });
+  };
+};
+
+// shadowing : écouter, répéter à voix haute (reconnaissance vocale si disponible), puis s'évaluer
+R.shadow = (el, ex, done) => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  el.innerHTML = `<div class="en-hint">🎧 Écoute, puis <b>répète à voix haute</b> en imitant le rythme et l'intonation.${ex.tip ? `<br>💡 ${md(ex.tip)}` : ''}</div>${playBtn()}<div class="en-q en-shadow">${md(ex.say)}</div>
+    ${SR ? '<button class="btn ghost en-mic">🎙️ Je répète (micro)</button><div class="en-heard"></div>' : ''}
+    <div class="en-hint">Comment ça s'est passé ?</div><div class="en-grade"><button data-g="0" class="bad">😕 Difficile</button><button data-g="1" class="near">🤔 Moyen</button><button data-g="2" class="good">😎 Fluide</button></div>`;
+  audio(el, ex);
+  if (SR) el.querySelector('.en-mic').onclick = (e) => {
+    const rec = new SR(); rec.lang = 'en-GB'; rec.interimResults = false; rec.maxAlternatives = 1;
+    const out = el.querySelector('.en-heard'); e.target.disabled = true; e.target.textContent = '🎙️ J\'écoute…';
+    rec.onresult = (r) => {
+      const said = r.results[0][0].transcript, a = words(norm(ex.say)), b = new Set(words(norm(said)));
+      const pct = Math.round((a.filter((x) => b.has(x)).length / a.length) * 100);
+      out.innerHTML = `<p>Entendu : « ${esc(said)} » — <b>${pct} %</b> des mots reconnus</p>`;
+    };
+    rec.onerror = () => { out.innerHTML = '<p>Micro indisponible : évalue-toi simplement ci-dessous.</p>'; };
+    rec.onend = () => { e.target.disabled = false; e.target.textContent = '🎙️ Recommencer'; };
+    try { rec.start(); } catch (err) { rec.onerror(); }
+  };
+  el.querySelector('.en-grade').onclick = (e) => { const b = e.target.closest('[data-g]'); if (!b || el.dataset.done) return; el.dataset.done = 1; const g = +b.dataset.g; el.querySelectorAll('.en-grade button').forEach((x) => (x.disabled = true)); b.classList.add('sel'); done({ ok: g > 0, part: g / 2, answer: '', noCard: true, silent: true }); };
+};
+
+// restituer : écouter un passage puis le résumer en anglais (mots-clés vérifiés + modèle)
+R.retell = (el, ex, done) => {
+  el.innerHTML = `${playBtn()}<div class="en-hint">${md(ex.q || 'Écoute (2 fois si besoin), puis résume l\'essentiel en 1 ou 2 phrases en anglais.')}</div><textarea class="en-area" rows="4" spellcheck="false" placeholder="In short, …"></textarea><button class="btn primary en-check">Valider</button>`;
+  audio(el, ex);
+  const ta = el.querySelector('textarea');
+  el.querySelector('.en-check').onclick = () => {
+    if (el.dataset.done || words(ta.value).length < 3) return; el.dataset.done = 1; ta.disabled = true;
+    const x = norm(ta.value), found = ex.keys.filter((k) => [].concat(k).some((v) => x.includes(norm(v))));
+    const part = found.length / ex.keys.length;
+    const traps = FR_TRAPS.filter(([re]) => re.test(ta.value)).map(([, m]) => m);
+    ta.classList.add(part >= 0.6 ? 'good' : part > 0 ? 'near' : 'bad');
+    el.insertAdjacentHTML('beforeend', transcript(ex));
+    done({ ok: part >= 0.6, part, answer: '', noCard: true, note: `Idées clés : ${ex.keys.map((k) => `${found.includes(k) ? '✅' : '❌'} ${[].concat(k)[0]}`).join(' · ')}${traps.length ? `\n⚠️ ${traps.join('\n⚠️ ')}` : ''}\n**Modèle :** ${ex.model}` });
   };
 };
 

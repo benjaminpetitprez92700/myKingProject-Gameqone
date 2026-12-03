@@ -61,6 +61,9 @@ export function cardFrom(ex, res) {
     case 'spot': return { front: `Trouve l'erreur : _${ex.s}_`, back: `**${ex.fix || 'Phrase correcte'}**${why}` };
     case 'trans': return { front: `🇫🇷 ${ex.fr}`, back: `**${ex.a[0]}**${why}` };
     case 'rewrite': return { front: `${ex.task}\n_${ex.src}_`, back: `**${ex.a[0]}**${why}` };
+    case 'wordform': return { front: `${ex.q.replace('___', '_____')}\n(${ex.root})`, back: `**${ex.a[0]}**${why}` };
+    case 'fix': return { front: `Corrige : _${ex.s}_`, back: `**${ex.a[0]}**${why}` };
+    case 'stress': return { front: `Accent tonique : ${ex.syl.join('·')}`, back: `**${ex.syl.map((s, i) => (i === ex.a ? s.toUpperCase() : s)).join('·')}**${why}`, say: ex.say || ex.syl.join('') };
     case 'mcq': return ex.ctx ? null : { front: ex.q, back: `**${ex.o[ex.a]}**${why}` };
     default: return null;
   }

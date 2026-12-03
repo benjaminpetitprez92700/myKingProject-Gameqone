@@ -24,6 +24,9 @@ function ex(e, src) {
   (e.pairs || []).forEach((p) => looksEn(p[0]) && add(p[0], src));
   (e.must || []).forEach((x) => add(x, src));
   (e.qs || []).forEach((q) => ex(q, src));
+  if (e.t === 'cloze' && typeof e.text === 'string') { add(e.text.replace(/\{\d+\}/g, '___'), src); (e.gaps || []).forEach((g) => (g.o || g.a || []).forEach((x) => looksEn(x) && add(x, src))); }
+  (e.items || []).forEach((x) => looksEn(x[0]) && add(x[0], src));
+  (e.cats || []).forEach((x) => looksEn(x) && add(x, src));
 }
 for (const L of LESSONS) {
   for (const line of L.body.split('\n')) {

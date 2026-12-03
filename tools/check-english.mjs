@@ -12,7 +12,7 @@ const missing = [];
 function chk(ex, where) {
   n++;
   // chaque exercice noté doit expliquer la réponse ; les QCM expliquent aussi chaque mauvaise option
-  if (!['write', 'read', 'listenset', 'speed', 'match'].includes(ex.t) && !ex.why) missing.push(`${where} [${ex.t}] pas de « why » :: ${(ex.q || ex.s || ex.say || ex.fr || ex.src || ex.w?.join('/') || '').slice(0, 60)}`);
+  if (!['write', 'read', 'listenset', 'speed', 'match', 'shadow', 'cloze', 'sort'].includes(ex.t) && !ex.why) missing.push(`${where} [${ex.t}] pas de « why » :: ${(ex.q || ex.s || ex.say || ex.fr || ex.src || ex.w?.join('/') || '').slice(0, 60)}`);
   if (['mcq', 'listen'].includes(ex.t) && (!Array.isArray(ex.ow) || ex.ow.length !== ex.o.length || ex.ow.some((x, i) => i !== ex.a && !x))) missing.push(`${where} [${ex.t}] « ow » incomplet :: ${(ex.q || ex.say || '').slice(0, 60)}`);
   const e = (m) => errs.push(`${where} [${ex.t}] ${m} :: ${(ex.q || ex.s || ex.say || ex.fr || ex.src || ex.prompt || '').slice(0, 60)}`);
   switch (ex.t) {
@@ -27,6 +27,14 @@ function chk(ex, where) {
     case 'trans': case 'rewrite': if (!ex.a?.length) e('pas de réponse'); for (const k of ex.keys || []) if (!ex.a.some((x) => x.toLowerCase().replace(/[’]/g, "'").includes(k.toLowerCase()))) e('mot-clé absent des réponses : ' + k); break;
     case 'write': if (!ex.model || !(ex.min < ex.max)) e('write'); for (const m of ex.must || []) if (!ex.model.toLowerCase().includes(m.toLowerCase())) e('expression absente du modèle : ' + m); break;
     case 'read': case 'listenset': case 'speed': for (const q of ex.qs) chk({ t: q.t || 'mcq', ...q }, where + ' > q'); break;
+    case 'cloze': { const ids = [...ex.text.matchAll(/\{(\d+)\}/g)].map((m) => +m[1]); if (!ex.gaps?.length) e('pas de blancs'); else { if (ids.length !== ex.gaps.length || ids.some((v, i) => v !== i + 1)) e(`blancs {n} ≠ gaps (${ids.join(',')} / ${ex.gaps.length})`); ex.gaps.forEach((g, i) => { if (g.o) { if (!(g.a >= 0 && g.a < g.o.length)) e('gap ' + (i + 1) + ' : a hors limites'); if (new Set(g.o).size !== g.o.length) e('gap ' + (i + 1) + ' : options en double'); } else if (!Array.isArray(g.a) || !g.a.length) e('gap ' + (i + 1) + ' : pas de réponse'); if (!g.why) missing.push(`${where} [cloze] blanc ${i + 1} sans « why »`); }); } break; }
+    case 'wordform': if (!ex.q.includes('___')) e('pas de ___'); if (!ex.root) e('pas de root'); if (!ex.a?.length) e('pas de réponse'); break;
+    case 'sort': if (!(ex.cats?.length >= 2)) e('cats'); if (!(ex.items?.length >= 4)) e('trop peu d\'items'); (ex.items || []).forEach((it) => { if (!(it[1] >= 0 && it[1] < ex.cats.length)) e('item hors catégorie : ' + it[0]); }); if (new Set((ex.items || []).map((x) => x[0])).size !== (ex.items || []).length) e('items en double'); break;
+    case 'stress': if (!(ex.syl?.length >= 2)) e('syl'); if (!(ex.a >= 0 && ex.a < ex.syl.length)) e('a'); break;
+    case 'fix': if (!ex.s || !ex.a?.length) e('fix'); if (ex.a.some((x) => x.trim().toLowerCase() === ex.s.trim().toLowerCase())) e('la correction est identique à la phrase'); break;
+    case 'find': { const cl = (x) => x.toLowerCase().replace(/[’]/g, "'").replace(/[^a-z0-9'-]/g, ''); const w = words(ex.text).map(cl); for (const t of [].concat(ex.w)) if (!w.includes(cl(t))) e('mot introuvable dans le texte : ' + t); if (!ex.q) e('pas de q'); break; }
+    case 'shadow': if (!ex.say) e('pas de say'); break;
+    case 'retell': if (!ex.say && !ex.dlg) e('pas d\'audio'); if (!(ex.keys?.length >= 2)) e('keys'); if (!ex.model) e('pas de modèle'); break;
     default: e('type inconnu');
   }
 }
