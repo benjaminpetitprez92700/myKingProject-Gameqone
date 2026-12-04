@@ -1,9 +1,48 @@
 // Échecs : plateau en bois, pièces dessinées, déplacements animés, contre l'ordi ou à deux.
-import { parseFEN, START, legalMoves, makeMove, undoMove, status, inCheck, kingSq, bestMove, moveLabel, colorOf, analyzeMoves } from './engine.js';
+import { parseFEN, START, legalMoves, makeMove, undoMove, status, inCheck, kingSq, bestMove, moveLabel, colorOf, analyzeMoves, sqName } from './engine.js';
+import { hasKey, explainChessMove } from '../english/ai.js';
 import { fx } from '../fx.js';
 
 const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 const NAME = { q: 'Dame', r: 'Tour', b: 'Fou', n: 'Cavalier' };
+const FULL = { k: 'roi', q: 'dame', r: 'tour', b: 'fou', n: 'cavalier', p: 'pion' };
+const PVAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const cloneSt = (st) => ({ board: st.board.slice(), turn: st.turn, castle: st.castle, ep: st.ep, half: st.half, full: st.full, history: [] });
+const material = (st, c) => st.board.reduce((a, p) => a + (p && colorOf(p) === c ? PVAL[p.toLowerCase()] : 0), 0);
+const coul = (c) => (c === 'w' ? 'Blancs' : 'Noirs');
+
+// description factuelle d'un coup (calculée par le moteur, pas par l'IA)
+function describeMove(st, m) {
+  const who = coul(colorOf(m.piece));
+  let d = `${moveLabel(st, m)} (${who} : ${FULL[m.piece.toLowerCase()]} ${sqName(m.from)}→${sqName(m.to)}`;
+  if (m.castle) d += ', roque';
+  if (m.cap) d += `, prend ${FULL[m.cap.toLowerCase()]}`;
+  if (m.promo) d += `, promotion en ${FULL[m.promo.toLowerCase()]}`;
+  makeMove(st, m);
+  const s = status(st);
+  if (s.over && s.reason === 'mat') d += ', ÉCHEC ET MAT'; else if (inCheck(st)) d += ', échec';
+  undoMove(st);
+  return d + ')';
+}
+// variante principale du moteur à partir d'un coup (coups suivants = meilleurs coups calculés)
+function principalLine(st0, first, plies = 5) {
+  const st = cloneSt(st0), me = colorOf(first.piece), op = me === 'w' ? 'b' : 'w';
+  const bal = () => material(st, me) - material(st, op);
+  const start = bal(), out = [];
+  let m = first;
+  for (let k = 0; k < plies && m; k++) {
+    out.push(describeMove(st, m));
+    makeMove(st, m);
+    const s = status(st); if (s.over) break;
+    const A = analyzeMoves(st, 2); m = A[0]?.m;
+  }
+  return { line: out.join(' ; '), gain: bal() - start };
+}
+function boardText(st) {
+  const list = (c) => st.board.map((p, i) => (p && colorOf(p) === c ? `${FULL[p.toLowerCase()]} ${sqName(i)}` : null)).filter(Boolean).join(', ');
+  return `Blancs : ${list('w')}.\nNoirs : ${list('b')}.\nTrait aux ${st.turn === 'w' ? 'Blancs' : 'Noirs'}.`;
+}
 
 export class Chess {
   constructor(canvas, hud) {
@@ -33,7 +72,7 @@ export class Chess {
     this.sel = null; this.targets = []; this.last = null; this.anim = null;
     this.captured = { w: [], b: [] }; this.labels = [];
     this.over = false; this.t = 0; this.paused = false;
-    this.grade = null; this.acc = { w: [], b: [] }; this.evalW = 0;
+    this.grade = null; this.acc = { w: [], b: [] }; this.evalW = 0; this.gradeCtx = null; this.aiPanel = false;
     // contre l'ordi : on joue les blancs
     this.online = opts.mode === 'online';
     this.human = opts.mode === 'ai' ? 'w' : this.online ? (opts.side === 0 ? 'w' : 'b') : null;
@@ -89,16 +128,52 @@ export class Chess {
   }
 
   _controls() {
-    if (this.promo) return;
+    if (this.promo || this.aiPanel) return;
     const canUndo = !this.online && this.st.history.length && !this.over && !this.thinking;
-    const el = this.hud.controls(`<div class="chess-ctl"><button class="btn ghost" data-a="undo" ${canUndo ? '' : 'disabled'}>↶ Annuler le coup</button><button class="btn ghost" data-a="resign" ${this.over ? 'disabled' : ''}>🏳 Abandonner</button></div>`);
+    const why = this.opts.assistant && this.gradeCtx ? `<button class="btn ghost ai-why" data-a="why">🤖 Pourquoi ? <small>(${esc(this.gradeCtx.played)})</small></button>` : '';
+    const el = this.hud.controls(`<div class="chess-ctl">${why}<button class="btn ghost" data-a="undo" ${canUndo ? '' : 'disabled'}>↶ Annuler le coup</button><button class="btn ghost" data-a="resign" ${this.over ? 'disabled' : ''}>🏳 Abandonner</button></div>`);
     el.onclick = (e) => {
       const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
       fx.tap();
-      if (b.dataset.a === 'undo') this._undo();
+      if (b.dataset.a === 'why') this._explain();
+      else if (b.dataset.a === 'undo') this._undo();
       else if (this.online) { this.opts.net.send({ t: 'resign' }); this._end({ over: true, result: this.human === 'w' ? 'b' : 'w', reason: 'abandon' }); }
       else this._end({ over: true, result: this.human ? (this.human === 'w' ? 'b' : 'w') : (this.st.turn === 'w' ? 'b' : 'w'), reason: 'abandon' });
     };
+  }
+
+  // ---------- Assistant IA : explique le dernier coup du joueur ----------
+  _chessFacts() {
+    const G = this.gradeCtx, st = G.st, me = colorOf(G.m.piece);
+    const pawns = (v) => (v / 100).toFixed(1).replace('.', ',');
+    const mine = principalLine(st, G.m), best = G.isBest ? null : principalLine(st, G.best);
+    const alt = G.top.filter((x) => !(x.m.from === G.m.from && x.m.to === G.m.to)).slice(0, 2).map((x) => `${moveLabel(st, x.m)} (${pawns(x.sc)})`).join(', ');
+    return [
+      `Position avant le coup (le joueur a les ${coul(me)}) :`, boardText(st),
+      `Coup joué : ${describeMove(st, G.m)}. Note du moteur : « ${G.label} ». Évaluation après ce coup : ${pawns(G.mineSc)} pion(s) pour le joueur.`,
+      `Suite calculée après le coup joué : ${mine.line}. Bilan matériel sur cette suite pour le joueur : ${mine.gain >= 0 ? '+' : ''}${mine.gain}.`,
+      G.isBest ? `Le coup joué est le meilleur coup trouvé par le moteur (ou à moins de 0,1 pion). Autres coups : ${alt || 'aucun'}.`
+        : `Meilleur coup selon le moteur : ${describeMove(st, G.best)}, évalué ${pawns(G.top[0].sc)} pion(s). Écart avec le coup joué : ${pawns(G.loss)} pion(s).\nSuite calculée après le meilleur coup : ${best.line}. Bilan matériel sur cette suite : ${best.gain >= 0 ? '+' : ''}${best.gain}.`,
+      'Les évaluations du moteur (en pions) tiennent compte du matériel ET du placement des pièces (centre, développement, sécurité du roi, pions avancés). Un bilan matériel de +0 signifie que l\'écart vient uniquement du placement.',
+      'Explique au joueur pourquoi son coup est bon ou moins bon, et ce que le meilleur coup apporte vraiment.',
+    ].join('\n');
+  }
+  _aiShow(html) {
+    this.aiPanel = true;
+    const el = this.hud.controls(`<div class="chess-ai">${html}<div class="chess-ctl"><button class="btn primary" data-a="ok">OK</button></div></div>`);
+    el.onclick = (e) => { if (e.target.closest('[data-a="ok"]')) { fx.tap(); this.aiPanel = false; this._controls(); } };
+  }
+  async _explain() {
+    if (!hasKey()) return this._aiShow('<b>🔒 Assistant IA non activé</b><p>Pour qu\'une IA t\'explique la vraie raison du meilleur coup, ajoute une clé API dans <b>Réglages du profil → 🤖 Coach IA</b>.</p>');
+    const G = this.gradeCtx;
+    this._aiShow(`<div class="ai-wait"><span class="ai-dots"><i></i><i></i><i></i></span> L'assistant analyse ${esc(G.played)}…</div>`);
+    try {
+      const r = await explainChessMove(this._chessFacts());
+      if (!this.aiPanel || this.gradeCtx !== G) return;
+      this._aiShow(`<b>${r.nothing_special ? '🤷' : '💡'} ${esc(r.titre)}</b><p>${esc(r.explication)}</p>${r.idee_cle ? `<p class="ai-key-idea">🎯 ${esc(r.idee_cle)}</p>` : ''}`);
+    } catch (e) {
+      if (this.aiPanel) this._aiShow(`<b>⚠️ ${esc(e.message || 'Erreur')}</b>`);
+    }
   }
 
   _undo() {
@@ -109,7 +184,7 @@ export class Chess {
       if (u.captured) this.captured[colorOf(u.m.piece)].pop();
       undoMove(this.st); this.labels.pop();
     }
-    this.sel = null; this.targets = []; this.last = null;
+    this.sel = null; this.targets = []; this.last = null; this.gradeCtx = null; this.grade = null; this.aiPanel = false;
     this._refresh();
   }
 
@@ -158,6 +233,8 @@ export class Chess {
     // avantage après le coup, vu des blancs (en pions)
     this.evalW = (side === 'w' ? cap(mine.sc) : -cap(mine.sc)) / 100;
     this.grade = { label: cls[0], color: cls[1], icon: cls[2], score, best: isBest ? null : moveLabel(this.st, best.m), bestMove: isBest ? null : best.m, who: side, t: 0 };
+    // pour l'explication par l'IA (calculée seulement si le joueur la demande)
+    this.gradeCtx = { st: cloneSt(this.st), m, best: best.m, isBest, loss, label: cls[0], top: A.slice(0, 3).map((x) => ({ m: x.m, sc: cap(x.sc) })), mineSc: cap(mine.sc), played: moveLabel(this.st, m) };
     if (isBest) setTimeout(() => fx.star(2), 250); else if (loss > 200) setTimeout(() => fx.gauge(), 250);
   }
   _accuracy(side) { const a = this.acc[side]; return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null; }
@@ -190,7 +267,7 @@ export class Chess {
 
   _end(s) {
     if (this.over) return;
-    this.over = true;
+    this.over = true; this.aiPanel = false;
     this._controls();
     const w = s.result === 'draw' ? null : s.result === 'w' ? 0 : 1;
     const why = { mat: 'Échec et mat !', pat: 'Pat : match nul.', abandon: 'Abandon.', 'départ': "L'adversaire a quitté la partie." }[s.reason] || `Match nul (${s.reason}).`;

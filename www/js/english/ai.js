@@ -147,3 +147,17 @@ export async function chatDebrief({ sc, history }) {
   const content = `Situation: ${sc.name} — partner role: ${sc.role}.\n\nTranscript:\n${lines}`;
   return (await askJson({ system: DEBRIEF_SYS, messages: [{ role: 'user', content }], schema: DEBRIEF_SCHEMA, effort: 'medium' })).data;
 }
+
+// ---------- Échecs : explication d'un coup ----------
+// Les faits (variantes, matériel, échecs, mats) sont calculés par le moteur du jeu : l'IA ne fait que les expliquer.
+const CHESS_SYS = `Tu es un entraîneur d'échecs bienveillant qui parle à un joueur amateur, en français, en le tutoyant.
+On te donne une position et l'analyse d'un moteur d'échecs : le coup joué, le meilleur coup, les variantes calculées et ce qu'elles gagnent ou perdent. Ces données sont FIABLES : appuie-toi uniquement sur elles.
+Règles :
+- N'invente AUCUNE tactique, menace ou variante qui n'apparaît pas dans les données. Pas de jargon sans l'expliquer.
+- Donne la VRAIE raison concrète (pièce gagnée ou perdue, échec, mat, pièce en prise, promotion…) en citant les coups (notation française : R roi, D dame, T tour, F fou, C cavalier).
+- Si l'écart entre les coups est faible (moins de 0,5 pion) et que les variantes ne montrent rien de concret, dis-le honnêtement : les coups se valent, c'est une question de placement ou de style. Dans ce cas nothing_special = true. Ne remplis pas avec des généralités.
+- Court : "explication" en 2 à 4 phrases, "idee_cle" = une leçon à retenir en une phrase (vide si rien à retenir).`;
+const CHESS_SCHEMA = obj({ titre: S, explication: S, idee_cle: S, nothing_special: { type: 'boolean' } });
+export async function explainChessMove(facts) {
+  return (await askJson({ system: CHESS_SYS, messages: [{ role: 'user', content: facts }], schema: CHESS_SCHEMA, effort: 'low' })).data;
+}
