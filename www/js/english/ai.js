@@ -2,8 +2,8 @@
 // La clé API est saisie par l'utilisateur et reste uniquement sur cet appareil (localStorage) :
 // elle n'est jamais dans le code ni dans la sauvegarde du profil. Le SDK officiel n'est chargé qu'à la première utilisation.
 const KEY = 'kga.claudeKey', USAGE = 'kga.claudeUsage';
-export const MODEL = 'claude-opus-5-5';
-const PRICE = { in: 4 / 1e6, out: 20 / 1e6 }; // dollars par token (Claude Opus 5.5)
+export const MODEL = 'claude-haiku-5-5'; // le modèle le moins cher : suffisant pour la conversation, la correction et la traduction
+const PRICE = { in: 0.10 / 1e6, out: 0.50 / 1e6 }; // dollars par token (Claude Haiku 5.5)
 
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} } };
 export const getKey = () => ls.get(KEY) || '';
@@ -43,13 +43,10 @@ async function askJson({ system, messages, schema, effort = 'medium' }) {
   try {
     r = await c.beta.messages.create({
       model: MODEL,
-      max_tokens: 16000,
+      max_tokens: 8000,
       system,
       messages,
       output_config: { effort, format: { type: 'json_schema', schema } },
-      // si le modèle décline une demande, l'API la relance sur un modèle de secours
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
     });
   } catch (e) { throw explain(e); }
   track(r.usage);

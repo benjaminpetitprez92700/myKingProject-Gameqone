@@ -3,7 +3,7 @@ import * as AI from './ai.js';
 import { esc, md } from './engine.js';
 import { sayOne, stopSpeech } from './speech.js';
 
-const euros = (usd) => `${(usd * 0.93).toFixed(2).replace('.', ',')} €`;
+const euros = (usd) => { const e = usd * 0.93; return e < 0.01 ? 'moins de 1 centime' : `${e.toFixed(2).replace('.', ',')} €`; };
 const spinner = (txt) => `<div class="ai-wait"><span class="ai-dots"><i></i><i></i><i></i></span> ${esc(txt)}</div>`;
 export const errorBox = (e) => `<div class="en-feed ko"><b>⚠️ ${esc(e.message || e)}</b>${e.code === 'auth' || e.code === 'nokey' ? '<p>Corrige-la dans les Réglages du profil (section « 🤖 Coach IA »).</p>' : ''}</div>`;
 export const cardsFromErrors = (list) => (list || []).filter((x) => x.original && x.correction && x.original !== x.correction).map((x) => ({ front: `Corrige : _${x.original}_`, back: `**${x.correction}**${x.explanation_fr ? `\n💡 ${x.explanation_fr}` : ''}` }));
@@ -39,7 +39,7 @@ export function mountKeyForm(el, { fx, onChange } = {}) {
       <input class="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="Clé API : sk-ant-…" value="${esc(k)}">
       <div class="ai-row"><button class="btn primary" data-a="save">${k ? 'Modifier et tester' : 'Enregistrer et tester'}</button>${k ? '<button class="btn ghost" data-a="del">Supprimer la clé</button>' : ''}</div>
       <div class="ai-out"></div>
-      <p class="muted small">🔒 La clé reste <b>uniquement sur cet appareil</b> (ni dans le code, ni dans la sauvegarde). Tes textes sont envoyés à Anthropic pour être corrigés. 💶 Quelques centimes par correction ou conversation.${k ? ` Utilisation : ${AI.usage().n} demande(s), environ ${euros(AI.usageCost())}.` : ''}</p>
+      <p class="muted small">🔒 La clé reste <b>uniquement sur cet appareil</b> (ni dans le code, ni dans la sauvegarde). Tes textes sont envoyés à Anthropic pour être corrigés. 💶 Modèle Claude Haiku (le moins cher) : environ 1 € pour plusieurs centaines de corrections ou conversations.${k ? ` Utilisation : ${AI.usage().n} demande(s), environ ${euros(AI.usageCost())}.` : ''}</p>
     </div>`;
     const out = el.querySelector('.ai-out'), inp = el.querySelector('.ai-key');
     el.querySelector('[data-a="save"]').onclick = async () => {
