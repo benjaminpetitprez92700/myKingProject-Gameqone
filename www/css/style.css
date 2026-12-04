@@ -1014,3 +1014,12 @@ h1, h2 { margin: 0; }
 .ai-mic { background: rgba(255,255,255,.12); color: #fff; } .ai-mic.on { background: #ff5a4f; animation: aiDot 1s infinite; }
 .ai-send:disabled { opacity: .5; }
 .ai-say1 { border: 0; background: none; cursor: pointer; }
+/* Coach IA : réglages + état désactivé */
+.ai-field { background: rgba(217,119,87,.10); border: 1px solid rgba(217,119,87,.45); border-radius: 14px; padding: 12px; }
+.ai-field > span small { display: block; font-weight: 400; font-size: .8rem; margin-top: 2px; }
+.ai-keyform { display: flex; flex-direction: column; gap: 8px; }
+.ai-keyform .ai-steps { margin: 0; font-size: .88rem; }
+.ai-keyform .muted.small { font-size: .78rem; margin: 0; }
+.ai-state { font-weight: 800; } .ai-state.on { color: #2ecc71; } .ai-state.off { color: #ffb347; }
+.en-tiles .ai-tile.off { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.18); filter: saturate(.4); }
+.ai-off h3 { margin-top: 0; }

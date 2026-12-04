@@ -8,6 +8,7 @@ import { LESSONS, LESSON_CATS } from './data/lessons.js';
 import { THEMES } from './data/themes.js';
 import { TOEIC } from './data/toeic.js';
 import { PLACEMENT, DRILLS, DRILL_DESC } from './data/bank.js';
+import { hasKey } from './ai.js';
 import { coachViews } from './coach.js';
 
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -39,7 +40,7 @@ function pick(d, sk, n, stretch = 0) {
   return scored.sort((a, b) => a.s - b.s).slice(0, n).map((x) => x.e);
 }
 
-export function mountEnglish({ root, title, getData, saveData, fx, name, onExit }) {
+export function mountEnglish({ root, title, getData, saveData, fx, name, onExit, openSettings }) {
   let d = P.migrate(getData());
   enableTranslate(root);
   root.addEventListener('click', (e) => { const b = e.target.closest('.en-trb'); if (!b) return; e.preventDefault(); e.stopPropagation(); toggleBlockTr(b.closest('.en-ctx, .en-trans, .en-lesson, .en-page') || root, b); });
@@ -107,7 +108,7 @@ export function mountEnglish({ root, title, getData, saveData, fx, name, onExit 
     for (const L of LESSONS) for (const ex of L.ex) if (ex.t === 'write') out.push({ ...ex, src: `Leçon · ${L.title}` });
     return out;
   };
-  Object.assign(V, coachViews({ root, fx, setTitle, go, P, name, d: () => d, save: () => save(), writePrompts, replace: (v, ...a) => { views[views.length - 1] = [v, a]; draw(); } }));
+  Object.assign(V, coachViews({ root, fx, setTitle, go, P, name, d: () => d, save: () => save(), writePrompts, openSettings, replace: (v, ...a) => { views[views.length - 1] = [v, a]; draw(); } }));
   // ---------- Accueil ----------
   V.home = () => {
     setTitle("The King's English");
@@ -123,7 +124,7 @@ export function mountEnglish({ root, title, getData, saveData, fx, name, onExit 
       <button class="en-cta mission" data-go="mission"><span>${missionDone ? '✅' : '🚀'}</span><b>Mission du jour</b><small>${missionDone ? 'Faite ! Tu peux en refaire une.' : `≈ 12 min · révisions${due ? ` (${due})` : ''} + tes points faibles + un défi`}</small></button>
       <div class="en-gauges">${Object.entries(P.SKILLS).map(([k, s]) => `<div class="en-g" data-go="train" data-sk="${k}"><span>${s.icon}</span><div><b>${s.name}</b><div class="en-gbar"><i style="width:${d.skills[k]}%;background:${s.color}"></i></div></div><em>${P.cefr(d.skills[k])}</em></div>`).join('')}</div>
       <div class="en-tiles">
-        <button data-go="coach" class="ai-tile"><span>🤖</span><b>Coach IA</b><small>Corrige tes textes et discute avec toi (Claude)</small></button>
+        <button data-go="coach" class="ai-tile${hasKey() ? '' : ' off'}"><span>🤖</span><b>Coach IA</b><small>${hasKey() ? 'Corrige tes textes et discute avec toi (Claude)' : '🔒 Non activé : clé à saisir dans les Réglages'}</small></button>
         <button data-go="lessons"><span>🎓</span><b>Leçons</b><small>Grammaire, vocabulaire, prononciation, anglais pro, conversation</small></button>
         <button data-go="themes"><span>🌍</span><b>Thèmes</b><small>Textes, audios, vocabulaire et rédaction</small></button>
         <button data-go="toeic"><span>📜</span><b>Tests TOEIC</b><small>Écoute + lecture, score sur 990</small></button>
@@ -360,5 +361,7 @@ export function mountEnglish({ root, title, getData, saveData, fx, name, onExit 
   };
 
   go('home');
-  return { back, stop: () => { stopSpeech(); session?.stop(); } };
+  // au retour des Réglages : redessine (le coach a pu être activé ou désactivé)
+  const refresh = () => { if (!session && views.length && /^(home|coach)$/.test(views[views.length - 1][0])) draw(); };
+  return { back, refresh, stop: () => { stopSpeech(); session?.stop(); } };
 }

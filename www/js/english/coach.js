@@ -5,7 +5,7 @@ import { sayOne, stopSpeech } from './speech.js';
 
 const euros = (usd) => `${(usd * 0.93).toFixed(2).replace('.', ',')} €`;
 const spinner = (txt) => `<div class="ai-wait"><span class="ai-dots"><i></i><i></i><i></i></span> ${esc(txt)}</div>`;
-export const errorBox = (e) => `<div class="en-feed ko"><b>⚠️ ${esc(e.message || e)}</b>${e.code === 'auth' || e.code === 'nokey' ? '<p>Ouvre « 🔑 Clé API » dans le coach pour la corriger.</p>' : ''}</div>`;
+export const errorBox = (e) => `<div class="en-feed ko"><b>⚠️ ${esc(e.message || e)}</b>${e.code === 'auth' || e.code === 'nokey' ? '<p>Corrige-la dans les Réglages du profil (section « 🤖 Coach IA »).</p>' : ''}</div>`;
 export const cardsFromErrors = (list) => (list || []).filter((x) => x.original && x.correction && x.original !== x.correction).map((x) => ({ front: `Corrige : _${x.original}_`, back: `**${x.correction}**${x.explanation_fr ? `\n💡 ${x.explanation_fr}` : ''}` }));
 
 // rendu d'une correction (utilisé par le coach et par les rédactions des thèmes)
@@ -29,6 +29,33 @@ export async function correctInto(el, { text, task, level }) {
   catch (e) { el.innerHTML = errorBox(e); return null; }
 }
 
+// formulaire de la clé API (utilisé dans les Réglages du profil)
+export function mountKeyForm(el, { fx, onChange } = {}) {
+  const draw = () => {
+    const k = AI.getKey();
+    el.innerHTML = `<div class="ai-keyform">
+      <div class="ai-state ${k ? 'on' : 'off'}">${k ? '✅ Activé sur cet appareil' : '🔒 Non activé'}</div>
+      ${k ? '' : '<ol class="ai-steps"><li>Va sur <b>platform.claude.com</b> et crée un compte (différent de claude.ai).</li><li>Ajoute un peu de crédit (Billing) et fixe une <b>limite de dépenses</b> mensuelle.</li><li>Dans <b>API keys</b>, crée une clé et colle-la ci-dessous.</li></ol>'}
+      <input class="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="Clé API : sk-ant-…" value="${esc(k)}">
+      <div class="ai-row"><button class="btn primary" data-a="save">${k ? 'Modifier et tester' : 'Enregistrer et tester'}</button>${k ? '<button class="btn ghost" data-a="del">Supprimer la clé</button>' : ''}</div>
+      <div class="ai-out"></div>
+      <p class="muted small">🔒 La clé reste <b>uniquement sur cet appareil</b> (ni dans le code, ni dans la sauvegarde). Tes textes sont envoyés à Anthropic pour être corrigés. 💶 Quelques centimes par correction ou conversation.${k ? ` Utilisation : ${AI.usage().n} demande(s), environ ${euros(AI.usageCost())}.` : ''}</p>
+    </div>`;
+    const out = el.querySelector('.ai-out'), inp = el.querySelector('.ai-key');
+    el.querySelector('[data-a="save"]').onclick = async () => {
+      const v = inp.value.trim();
+      if (!/^sk-ant-/.test(v)) { out.innerHTML = errorBox('Une clé Anthropic commence par « sk-ant- ».'); return; }
+      const prev = AI.getKey();
+      AI.setKey(v); out.innerHTML = spinner('Test de la clé…');
+      try { await AI.testKey(); fx?.star?.(2); onChange?.(); draw(); el.querySelector('.ai-out').innerHTML = '<div class="en-feed ok"><b>✅ Clé valide : le coach IA est activé dans le module anglais !</b></div>'; }
+      catch (e) { out.innerHTML = errorBox(e); if (e.code === 'auth') { AI.setKey(prev && prev !== v ? prev : null); onChange?.(); } }
+    };
+    const del = el.querySelector('[data-a="del"]');
+    if (del) del.onclick = () => { if (confirm('Supprimer la clé de cet appareil ? Le coach IA sera désactivé.')) { AI.setKey(null); fx?.tap(); onChange?.(); draw(); } };
+  };
+  draw();
+}
+
 export function coachViews(ctx) {
   const { root, fx, setTitle, go, P } = ctx;
   const level = () => P.cefr(P.globalRating(ctx.d()));
@@ -36,41 +63,32 @@ export function coachViews(ctx) {
 
   V.coach = () => {
     setTitle('Coach IA');
-    if (!AI.hasKey()) return V.coachKey(true);
+    if (!AI.hasKey()) return V.coachOff();
     const u = AI.usage();
     root.innerHTML = `<div class="en-page">
       <div class="en-intro"><h2>🤖 Ton coach d'anglais</h2><p>Propulsé par Claude (Anthropic). Il corrige tes textes en détail et joue avec toi des situations réelles, en s'adaptant à ton niveau (<b>${level()}</b>).</p></div>
       <button class="en-cta mission" data-v="coachCorrect"><span>✍️</span><b>Corriger un texte</b><small>E-mail, rédaction, message… fautes expliquées en français + version améliorée</small></button>
       <button class="en-cta place" data-v="coachScenes"><span>💬</span><b>Partenaire de conversation</b><small>12 situations : entretien, réunion, client mécontent, médecin, débat…</small></button>
       <p class="muted small">Utilisation : ${u.n} demande${u.n > 1 ? 's' : ''} · environ <b>${euros(AI.usageCost(u))}</b> facturés sur ton compte Anthropic (estimation).</p>
-      <button class="btn ghost en-set" data-v="coachKey">🔑 Clé API</button>
+      <button class="btn ghost en-set" data-a="key">🔑 Clé API (Réglages)</button>
     </div>`;
     root.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { fx?.tap(); go(b.dataset.v); }));
+    root.querySelector('[data-a="key"]').onclick = () => { fx?.tap(); V.coachKey(); };
   };
 
-  V.coachKey = (first = false) => {
-    setTitle('Clé API du coach');
-    const k = AI.getKey();
-    root.innerHTML = `<div class="en-page"><div class="mode-card">
-      <h3>🔑 Ta clé API Anthropic</h3>
-      ${first ? '<p>Le coach IA a besoin d\'une clé API pour fonctionner. Une seule fois :</p>' : ''}
-      <ol class="ai-steps"><li>Va sur <b>platform.claude.com</b> et crée un compte (différent de claude.ai).</li><li>Ajoute un peu de crédit (Billing), et fixe une <b>limite de dépenses</b> mensuelle pour être tranquille.</li><li>Dans <b>API keys</b>, crée une clé et colle-la ici.</li></ol>
-      <input class="en-in ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" value="${esc(k)}">
-      <div class="ai-row"><button class="btn primary" data-a="save">Enregistrer et tester</button>${k ? '<button class="btn ghost" data-a="del">Supprimer la clé</button>' : ''}</div>
-      <div class="ai-out"></div>
-      <p class="muted small">🔒 La clé reste <b>uniquement sur cet appareil</b> : elle n'est ni dans le code de l'appli, ni dans ta sauvegarde, ni envoyée ailleurs qu'à Anthropic. Tes textes et conversations sont envoyés à Anthropic pour être corrigés.<br>💶 Coût indicatif : quelques centimes par correction ou par conversation (modèle Claude Opus 5.5).</p>
+  // pas de clé : la fonctionnalité est désactivée, la clé se saisit dans les Réglages du profil
+  V.coachOff = () => {
+    setTitle('Coach IA');
+    root.innerHTML = `<div class="en-page"><div class="mode-card ai-off">
+      <h3>🔒 Coach IA non activé</h3>
+      <p>Cette fonctionnalité utilise l'IA Claude et nécessite <b>une clé API Anthropic</b>. Elle n'est pas encore activée sur cet appareil.</p>
+      <p>Une fois activé, le coach corrige tes textes en détail et joue avec toi des conversations réelles (entretien, réunion, hôtel, médecin…).</p>
+      <button class="btn primary" data-a="set">⚙️ Activer dans les Réglages</button>
+      <p class="muted small">Réglages du profil → section « 🤖 Coach IA ». Tout le reste du module anglais fonctionne sans clé.</p>
     </div></div>`;
-    const out = root.querySelector('.ai-out'), inp = root.querySelector('.ai-key');
-    root.querySelector('[data-a="save"]').onclick = async () => {
-      const v = inp.value.trim();
-      if (!/^sk-ant-/.test(v)) { out.innerHTML = errorBox('Une clé Anthropic commence par « sk-ant- ».'); return; }
-      AI.setKey(v); out.innerHTML = spinner('Test de la clé…');
-      try { await AI.testKey(); out.innerHTML = '<div class="en-feed ok"><b>✅ Clé valide, le coach est prêt !</b></div>'; fx?.star?.(2); setTimeout(() => { if (root.querySelector('.ai-key')) { ctx.replace('coach'); } }, 900); }
-      catch (e) { out.innerHTML = errorBox(e); if (e.code === 'auth') AI.setKey(null); }
-    };
-    const del = root.querySelector('[data-a="del"]');
-    if (del) del.onclick = () => { if (confirm('Supprimer la clé de cet appareil ?')) { AI.setKey(null); fx?.tap(); V.coachKey(true); } };
+    root.querySelector('[data-a="set"]').onclick = () => { fx?.tap(); ctx.openSettings?.(); };
   };
+  V.coachKey = () => { if (ctx.openSettings) ctx.openSettings(); else V.coachOff(); };
 
   // ---------- Correction ----------
   V.coachCorrect = () => {
