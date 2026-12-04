@@ -236,7 +236,10 @@ export function playChessIntro(onDone) {
   const flying = [];
   const knock = (pc, dir, power = 1) => {
     if (!pc) return;
-    flying.push({ m: pc.m, v: new V3(dir.x * 2.4 + (rnd() - 0.5), 3.2 * power, dir.z * 2.4 + (rnd() - 0.5)), spin: new V3((rnd() - 0.5) * 12, (rnd() - 0.5) * 6, (rnd() - 0.5) * 12), t: 0 });
+    // la pièce prise est éjectée vers l'extérieur du plateau, culbute, puis disparaît dans un nuage
+    const out = pc.m.position.clone().setY(0); if (out.lengthSq() < 0.01) out.set(dir.x, 0, dir.z); out.normalize();
+    const d = new V3(dir.x * 0.6 + out.x, 0, dir.z * 0.6 + out.z).normalize();
+    flying.push({ m: pc.m, v: new V3(d.x * 3.6, 3.4 * power, d.z * 3.6), spin: new V3((rnd() - 0.5) * 14, (rnd() - 0.5) * 6, (rnd() - 0.5) * 14), t: 0, s0: pc.m.scale.x });
   };
   // anneau d'échec / de mat sous le roi
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 10, 48), new THREE.MeshBasicMaterial({ color: '#ff3b2f', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -316,7 +319,7 @@ export function playChessIntro(onDone) {
       if (!started.has(mv)) { started.add(mv); mv.pc = pieces[mv.a]; delete pieces[mv.a]; mv.victim = pieces[mv.b]; sfx('whoosh', 0.15); }
       const u = Math.min(1, (t - mv.t0) / mv.d), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
       mv.pc.m.position.lerpVectors(mv.A, mv.B, e); mv.pc.m.position.y = Math.sin(u * Math.PI) * mv.hop;
-      if (mv.victim && u > 0.78 && !mv.hit) {
+      if (mv.victim && u > 0.62 && !mv.hit) {
         mv.hit = true;
         const dir = mv.B.clone().sub(mv.A).setY(0).normalize();
         const queen = mv.victim.type === 'q';
@@ -356,6 +359,10 @@ export function playChessIntro(onDone) {
       f.m.rotation.x += f.spin.x * dt; f.m.rotation.y += f.spin.y * dt; f.m.rotation.z += f.spin.z * dt;
       const floor = Math.abs(f.m.position.x) < 4.5 && Math.abs(f.m.position.z) < 4.5 ? 0.1 : -0.2;
       if (f.m.position.y < floor) { f.m.position.y = floor; f.v.multiplyScalar(0.35); f.v.y = Math.abs(f.v.y) * 0.5; f.spin.multiplyScalar(0.5); if (!f.bonk) { f.bonk = true; sfx('clack', 300); } }
+      if (f.t > 0.9 && f.m.visible) {
+        const k = Math.max(0, 1 - (f.t - 0.9) / 0.35); f.m.scale.setScalar(f.s0 * k);
+        if (k <= 0) { f.m.visible = false; for (let n = 0; n < 6; n++) puff(f.m.position.clone().setY(Math.max(0.1, f.m.position.y)), { life: 1.1, s0: 0.2, s1: 0.9, a0: 0.45 }); }
+      }
     }
     for (let k = parts.length - 1; k >= 0; k--) {
       const p = parts[k]; p.t += dt; const u = p.t / p.life;
