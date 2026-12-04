@@ -126,6 +126,8 @@ let stack = [];
 function songFor(id) {
   if (id === 'scr-intro') return null;
   if (id === 'scr-game') return 'golf';
+  if (id === 'scr-tower') return 'tower';
+  if (id === 'scr-arena' && curArena === 'tower') return ['tower', 'td_terres', 'td_foret', 'td_cite', 'td_pirates', 'td_mines'][TD_LEVELS[arenaOpts?.level]?.world || 0];
   if (id === 'scr-arena') return curArena === 'chess' ? 'chess' : (curArena === 'golfcards' || curArena === 'rami') ? 'billard' : curArena === 'island' ? 'golf' : curArena;
   if (id === 'scr-tarot') return 'billard';
   if (id === 'scr-english') return null;

@@ -4,6 +4,7 @@
 // Un toucher sur « Passer » l'interrompt.
 import * as THREE from '../../vendor/three.module.js';
 import { fx, audio, isSoundOn } from '../fx.js';
+import { stopMusic, playSong, isMusicOn } from '../music.js';
 
 const V3 = THREE.Vector3;
 const sfx = (name, ...a) => { try { fx[name]?.(...a); } catch (e) {} };
@@ -23,7 +24,7 @@ const softTex = (inner, outer) => canvasTex(64, 64, (g) => { const r = g.createR
 
 // ---------- musique : marche guerrière (tambours, cuivres, cordes, cor) ----------
 function playScore() {
-  if (!isSoundOn()) return null;
+  if (!isSoundOn() && !isMusicOn()) return null;
   const a = audio(); if (!a) return null;
   const { ctx, master } = a;
   const out = ctx.createGain(); out.gain.value = 0.9; out.connect(master);
@@ -102,7 +103,7 @@ export function playTowerIntro(onDone) {
     if (done) return; done = true;
     cancelAnimationFrame(raf); window.removeEventListener('resize', resize); music?.stop();
     host.classList.add('out');
-    setTimeout(() => { renderer?.dispose(); host.remove(); onDone?.(); }, 480);
+    setTimeout(() => { renderer?.dispose(); host.remove(); if (isMusicOn()) playSong('tower'); onDone?.(); }, 480);
   };
   host.querySelector('.chi-skip').onclick = (e) => { e.stopPropagation(); sfx('tap'); finish(); };
   try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); } catch (e) { finish(); return; }
@@ -376,7 +377,7 @@ export function playTowerIntro(onDone) {
   const SUBS = [[0.3, 'Le royaume vivait en paix…'], [1.6, 'Mais l\'ennemi approche !'], [3.0, 'Bâtis tes défenses !'], [6.9, 'Archers, canons, givre et foudre…'], [9.6, 'Un dragon !'], [STORM - 0.4, 'La foudre du roi s\'abat !'], [13.9, 'Le royaume est sauvé !'], [FLASH - 0.2, '']];
   const LBL = { 3.1: '🏹 Archers', 4.15: '💣 Canon', 5.0: '❄️ Givre', 5.85: '⚡ Éclair' };
   const sub = host.querySelector('.chi-sub'), title = host.querySelector('.chi-title'), flash = host.querySelector('.chi-flash');
-  music = playScore();
+  stopMusic(0.5); music = playScore();
   let t = 0, last = performance.now(), shake = 0, spawned = 0, storm = false;
 
   const loop = (now) => {

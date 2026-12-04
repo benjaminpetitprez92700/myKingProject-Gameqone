@@ -63,6 +63,47 @@ export const SONGS = {
     pad: { vol: 0.035, cutoff: 1400 }, stab: { pat: 'x..x..x.....x...', vol: 0.03, cutoff: 1800, type: 'square' },
     lead: { vol: 0.05, type: 'sawtooth', cutoff: 2600, detune: 5, notes: [62, _, 65, 69, _, 67, 65, 64, 62, _, _, 58, 62, _, 65, _, 64, _, 67, 72, _, 70, 69, 67, 69, _, _, 64, 61, _, 64, _] },
   },
+  // ---- Défense du Royaume : une musique par monde ----
+  td_terres: {
+    // désert et contrées lointaines : gamme orientale, darbouka
+    bpm: 100, steps: 16, gain: 0.8, kit: 'boombap',
+    chords: [[50, 54, 57], [51, 55, 58], [50, 54, 57], [48, 51, 55]], bass: [38, 39, 38, 36],
+    bassPat: 'x..x..x.x...x...', drums: { kick: 'x..x....x.x.....', snare: '....x.......x.x.', hat: '..x...x...x...xx' },
+    pad: { vol: 0.03, cutoff: 1200 }, arp: { pat: 'x..x..x...x..x..', vol: 0.03, oct: 12, type: 'triangle' },
+    lead: { vol: 0.05, type: 'square', cutoff: 2400, detune: 9, notes: [74, _, 72, 70, 69, _, 70, 69, 67, _, 66, _, 67, _, _, _, 69, _, 70, 72, 74, _, 72, 70, 69, _, 67, 66, 63, _, 62, _] },
+  },
+  td_foret: {
+    // forêt profonde : gigue celtique à la flûte (6/8)
+    bpm: 112, steps: 12, gain: 0.8, kit: 'brush',
+    chords: [[57, 60, 64], [55, 59, 62], [53, 57, 60], [55, 59, 62]], bass: [45, 43, 41, 43],
+    bassPat: 'x.....x.....', drums: { kick: 'x.....x.....', snare: '...x.....x..', hat: 'x.xx.xx.xx.x' },
+    pad: { vol: 0.03, cutoff: 1000, type: 'triangle' }, arp: { pat: 'x.x.x.x.x.x.', vol: 0.03, oct: 12, type: 'triangle' },
+    lead: { vol: 0.055, type: 'triangle', cutoff: 5000, notes: [76, _, 74, 72, _, 71, 72, _, 74, 76, _, 79, 77, _, 76, 74, _, 72, 74, _, 71, 69, _, _] },
+  },
+  td_cite: {
+    // cité marchande : danse de foire à la vielle
+    bpm: 128, steps: 16, gain: 0.8, kit: 'brush',
+    chords: [[50, 53, 57], [48, 52, 55], [50, 53, 57], [45, 48, 52]], bass: [38, 36, 38, 33],
+    bassPat: 'x...x...x...x...', drums: { kick: 'x.......x.......', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' },
+    stab: { pat: '..x...x...x...x.', vol: 0.035, cutoff: 2200, type: 'square', detune: 12 },
+    lead: { vol: 0.05, type: 'square', cutoff: 2600, detune: 10, trem: true, notes: [62, _, 64, 65, 67, _, 65, 64, 62, _, 60, _, 62, _, _, _, 69, _, 67, 65, 64, _, 65, 67, 69, _, 72, _, 69, _, _, _] },
+  },
+  td_pirates: {
+    // côte des pirates : chant de marins à l'accordéon (3 temps)
+    bpm: 140, steps: 12, gain: 0.8, kit: 'brush',
+    chords: [[50, 53, 57], [48, 52, 55], [50, 53, 57], [45, 49, 52]], bass: [38, 36, 38, 33],
+    bassPat: 'x...x...x...', drums: { kick: 'x...........', snare: '....x...x...', hat: 'x...x...x...' },
+    stab: { pat: '....x...x...', vol: 0.045, cutoff: 2200, type: 'square', detune: 14 },
+    lead: { vol: 0.055, type: 'square', cutoff: 2600, detune: 16, trem: true, notes: [69, _, _, 69, _, 69, 67, _, _, 64, _, _, 69, _, 72, 74, _, 72, 69, _, 67, 64, _, _] },
+  },
+  td_mines: {
+    // mines de cristal : galeries sombres, gouttes qui tintent
+    bpm: 84, steps: 16, gain: 0.85, kit: 'lofi',
+    chords: [[45, 48, 52], [46, 50, 53], [45, 48, 52], [44, 47, 52]], bass: [33, 34, 33, 32],
+    bassPat: 'x.......x.......', drums: { kick: 'x.........x.....', snare: '....x.......x...', hat: '..x...x...x...x.' },
+    pad: { vol: 0.04, cutoff: 900 }, arp: { pat: 'x..x..x..x..x.x.', vol: 0.03, oct: 24, type: 'triangle' },
+    lead: { vol: 0.045, type: 'sine', cutoff: 3000, notes: [_, _, 76, _, _, _, 75, _, 72, _, _, _, _, _, _, _, _, _, 77, _, 76, _, 74, _, 71, _, _, _, _, _, _, _] },
+  },
   chess: {
     // piano feutré, arpèges classiques
     bpm: 76, steps: 16, gain: 0.7, kit: 'none',
