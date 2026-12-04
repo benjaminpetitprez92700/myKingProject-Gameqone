@@ -1030,3 +1030,22 @@ h1, h2 { margin: 0; }
 .chess-ai p { margin: 6px 0; } .chess-ai .ai-key-idea { color: #ffd34d; font-weight: 700; }
 .chess-ai .chess-ctl { margin-top: 6px; }
 .chess-ai .chess-ctl .btn { background: var(--accent); color: #1a1030; }
+/* Échecs : animation d'ouverture 3D */
+.chi-wrap { position: fixed; inset: 0; z-index: 90; background: #000; overflow: hidden; opacity: 0; transition: opacity .45s; }
+.chi-wrap.show { opacity: 1; } .chi-wrap.out { opacity: 0; }
+.chi-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.chi-vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.65) 100%); }
+.chi-flash { position: absolute; inset: 0; background: #fff3d6; opacity: 0; pointer-events: none; }
+.chi-flash.on { animation: chiFlash 1.1s ease-out forwards; }
+@keyframes chiFlash { 0% { opacity: 0; } 10% { opacity: .95; } 100% { opacity: 0; } }
+.chi-title { position: absolute; left: 0; right: 0; top: 16%; text-align: center; opacity: 0; transform: scale(1.5); pointer-events: none; }
+.chi-title.on { animation: chiTitle 1.1s cubic-bezier(.2,1.4,.4,1) .1s forwards; }
+@keyframes chiTitle { to { opacity: 1; transform: scale(1); } }
+.chi-crown { font-size: clamp(2.6rem, 10vw, 5rem); color: #ffd36b; filter: drop-shadow(0 0 18px rgba(255,200,90,.9)); line-height: 1; }
+.chi-title h1 { margin: 4px 0 0; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(2.8rem, 11vw, 6.5rem); line-height: .92; letter-spacing: 5px; color: #f3e7c9; text-shadow: 0 4px 0 #000, 0 0 30px rgba(0,0,0,.7); }
+.chi-title h1 span { color: #ffd36b; }
+.chi-title p { margin: 14px 0 0; font-weight: 800; font-size: clamp(.9rem, 3.4vw, 1.3rem); color: #fff; text-shadow: 0 2px 6px #000; }
+.chi-sub { position: absolute; left: 0; right: 0; bottom: 12%; text-align: center; font-family: Georgia, serif; font-weight: 700; font-style: italic; font-size: clamp(1.05rem, 4.2vw, 1.7rem); color: #fff4dc; text-shadow: 0 2px 8px #000; opacity: 0; transition: opacity .35s; pointer-events: none; padding: 0 16px; }
+.chi-sub.on { opacity: 1; }
+.chi-sub small { display: block; margin-top: 6px; font-style: normal; font-family: system-ui, sans-serif; font-weight: 900; letter-spacing: 2px; color: #ffd36b; font-size: .8em; }
+.chi-skip { position: absolute; right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); background: rgba(0,0,0,.45); color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 99px; padding: 10px 18px; font-weight: 800; font-size: 1rem; cursor: pointer; }

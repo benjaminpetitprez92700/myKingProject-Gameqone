@@ -9,6 +9,7 @@ import { Snake, SNAKE_LEVELS } from './snake/game.js';
 import { Chess } from './chess/game.js';
 import { mountTarot } from './tarot/ui.js';
 import { playTarotIntro } from './tarot/intro.js';
+import { playChessIntro } from './chess/intro.js';
 import { Stratego } from './stratego/game.js';
 import { CardGolf } from './cards/golf.js';
 import { Rami } from './cards/rami.js';
@@ -340,6 +341,7 @@ const render = {
     $('optPoints').style.display = curArena === 'petanque' ? '' : 'none';
     $('optRoom').style.display = curArena === 'pog' ? '' : 'none';
     $('optAssist').style.display = curArena === 'chess' ? '' : 'none';
+    $('btnChessIntro').style.display = curArena === 'chess' ? '' : 'none';
     $('optStyle').style.display = curArena === 'stratego' ? '' : 'none';
     $('optRules').style.display = curArena === 'stratego' ? '' : 'none';
     const sru = prof().settings.strategoRules || 'complet';
@@ -415,8 +417,13 @@ $('gameGrid').onclick = (e) => {
   else if (id === 'dictee') show('scr-dictee');
   else if (id === 'english') { show('scr-english'); openEnglish(); }
   else if (id === 'stratego') { try { sessionStorage.setItem('kga.noIntro', '1'); } catch (e) {} location.href = `eclair/index.html?from=arena&name=${encodeURIComponent(prof().name)}`; }
-  else { curArena = id; show('scr-mode'); }
+  else {
+    curArena = id; show('scr-mode');
+    // échecs : l'animation 3D une fois par lancement de l'appli (rejouable depuis l'écran du jeu)
+    if (id === 'chess') { let seen = false; try { seen = sessionStorage.getItem('kga.chessIntro') === '1'; sessionStorage.setItem('kga.chessIntro', '1'); } catch (e) {} if (!seen) playChessIntro(); }
+  }
 };
+$('btnChessIntro').onclick = () => { fx.tap(); playChessIntro(); };
 
 // Réglages
 function applyPrefs() {
