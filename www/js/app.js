@@ -17,7 +17,7 @@ import { Bataille } from './cards/bataille.js';
 import { Island } from './island/game.js';
 import { HUB_ART } from './hubart.js';
 import { hostGame, joinGame } from './net.js';
-import { TowerDefense, TD_LEVELS } from './tower/game.js';
+import { TowerDefense, TD_LEVELS, TD_WORLDS } from './tower/game.js';
 import { OPS, MATH_LEVELS, DICTEE_LEVELS, runQuiz, speak } from './learn/quiz.js';
 import { playIntro } from './intro.js';
 import { showTutorial } from './tutorial.js';
@@ -96,7 +96,7 @@ const GAMES = [
   { id: 'island', name: 'Archipel du Roi', tag: 'Colonise l\'île : huttes, forts et phares', cls: 'g-island', badge: 'NOUVEAU' },
   { id: 'rami', name: 'Rami à Contrats', tag: 'Brelans, suites et 6 contrats', cls: 'g-rami', badge: 'NOUVEAU' },
   { id: 'golfcards', name: 'Cartes Cachées', tag: 'Le moins de points gagne (Golf)', cls: 'g-golfcards', badge: 'NOUVEAU' },
-  { id: 'tower', name: 'Défense du Royaume', tag: 'Tower defense : protège ton château', cls: 'g-tower', badge: 'NOUVEAU' },
+  { id: 'tower', name: 'Défense du Royaume', tag: '30 niveaux · 6 mondes · 8 armes', cls: 'g-tower', badge: 'NOUVEAU' },
   { id: 'stratego', name: 'Guerre Éclair', tag: '3D · 48 figurines · 4 niveaux d\'ordi · en ligne', cls: 'g-stratego', badge: 'NOUVEAU' },
   { id: 'english', name: "The King's English", tag: 'Anglais avancé : écoute, lecture, écriture, TOEIC', cls: 'g-english wide', badge: 'NOUVEAU' },
   { id: 'math', name: 'Calcul mental', tag: 'Additions, soustractions, tables', cls: 'g-math', badge: 'NOUVEAU' },
@@ -313,7 +313,13 @@ const render = {
     const st = prof().stats?.tower || {};
     $('towerGrid').innerHTML = TD_LEVELS.map((L, k) => {
       const locked = !expert() && k > 0 && !st[k - 1];
-      return `<button class="lvl ${locked ? 'locked' : ''}" data-i="${k}"><div class="num">${locked ? '🔒' : k + 1}</div><div class="nm">${L.name}</div><div class="stars">${starsHtml(st[k] || 0)}</div><div class="best">${L.waves} vagues${L.paths.length > 1 ? ` · ${L.paths.length} routes` : ''}</div></button>`;
+      let head = '';
+      if (!k || TD_LEVELS[k - 1].world !== L.world) {
+        const W = TD_WORLDS[L.world || 0], ks = TD_LEVELS.map((l, i) => (l.world === L.world ? i : -1)).filter((i) => i >= 0);
+        const got = ks.reduce((a, i) => a + (st[i] || 0), 0), wl = locked;
+        head = `<div class="td-world w${L.world || 0} ${wl ? 'locked' : ''}"><span class="ic">${wl ? '🔒' : W.icon}</span><div><b>Monde ${(L.world || 0) + 1} · ${W.name}</b><small>${W.desc}</small></div><em>★ ${got}/${ks.length * 3}</em></div>`;
+      }
+      return head + `<button class="lvl ${locked ? 'locked' : ''}" data-i="${k}"><div class="num">${locked ? '🔒' : k + 1}</div><div class="nm">${L.name}</div><div class="stars">${starsHtml(st[k] || 0)}</div><div class="best">${L.waves} vagues${L.paths.length > 1 ? ` · ${L.paths.length} routes` : ''}</div></button>`;
     }).join('');
   },
   'scr-math'() {
