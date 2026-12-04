@@ -1057,6 +1057,8 @@ h1, h2 { margin: 0; }
 .chi-crown { font-size: clamp(2.6rem, 10vw, 5rem); color: #ffd36b; filter: drop-shadow(0 0 18px rgba(255,200,90,.9)); line-height: 1; }
 .chi-title h1 { margin: 4px 0 0; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(2.8rem, 11vw, 6.5rem); line-height: .92; letter-spacing: 5px; color: #f3e7c9; text-shadow: 0 4px 0 #000, 0 0 30px rgba(0,0,0,.7); }
 .chi-title h1 span { color: #ffd36b; }
+.tdi-title h1 { font-size: clamp(2.4rem, 10vw, 5.8rem); }
+.tdi-replay { display: block; margin: 0 auto 10px; }
 .chi-title p { margin: 14px 0 0; font-weight: 800; font-size: clamp(.9rem, 3.4vw, 1.3rem); color: #fff; text-shadow: 0 2px 6px #000; }
 .chi-sub { position: absolute; left: 0; right: 0; bottom: 12%; text-align: center; font-family: Georgia, serif; font-weight: 700; font-style: italic; font-size: clamp(1.05rem, 4.2vw, 1.7rem); color: #fff4dc; text-shadow: 0 2px 8px #000; opacity: 0; transition: opacity .35s; pointer-events: none; padding: 0 16px; }
 .chi-sub.on { opacity: 1; }

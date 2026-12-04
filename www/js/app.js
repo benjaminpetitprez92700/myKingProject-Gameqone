@@ -10,6 +10,7 @@ import { Chess } from './chess/game.js';
 import { mountTarot } from './tarot/ui.js';
 import { playTarotIntro } from './tarot/intro.js';
 import { playChessIntro } from './chess/intro.js';
+import { playTowerIntro } from './tower/intro.js';
 import { Stratego } from './stratego/game.js';
 import { CardGolf } from './cards/golf.js';
 import { Rami } from './cards/rami.js';
@@ -419,7 +420,7 @@ $('gameGrid').onclick = (e) => {
   else if (id === 'snake') show('scr-snake');
   else if (id === 'tarot') { show('scr-tarot'); openTarot(); playTarotIntro(); }
   else if (id === 'math') show('scr-math');
-  else if (id === 'tower') show('scr-tower');
+  else if (id === 'tower') { show('scr-tower'); let seen = false; try { seen = sessionStorage.getItem('kga.towerIntro') === '1'; sessionStorage.setItem('kga.towerIntro', '1'); } catch (e) {} if (!seen) playTowerIntro(); }
   else if (id === 'dictee') show('scr-dictee');
   else if (id === 'english') { show('scr-english'); openEnglish(); }
   else if (id === 'stratego') { try { sessionStorage.setItem('kga.noIntro', '1'); } catch (e) {} location.href = `eclair/index.html?from=arena&name=${encodeURIComponent(prof().name)}`; }
@@ -430,6 +431,7 @@ $('gameGrid').onclick = (e) => {
   }
 };
 $('btnChessIntro').onclick = () => { fx.tap(); playChessIntro(); };
+$('btnTowerIntro').onclick = () => { fx.tap(); playTowerIntro(); };
 
 // Réglages
 function applyPrefs() {
