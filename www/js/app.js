@@ -313,7 +313,7 @@ const render = {
     const st = prof().stats?.tower || {};
     $('towerGrid').innerHTML = TD_LEVELS.map((L, k) => {
       const locked = !expert() && k > 0 && !st[k - 1];
-      return `<button class="lvl ${locked ? 'locked' : ''}" data-i="${k}"><div class="num">${locked ? '🔒' : k + 1}</div><div class="nm">${L.name}</div><div class="stars">${starsHtml(st[k] || 0)}</div><div class="best">${L.waves} vagues${L.paths.length > 1 ? ' · 2 routes' : ''}</div></button>`;
+      return `<button class="lvl ${locked ? 'locked' : ''}" data-i="${k}"><div class="num">${locked ? '🔒' : k + 1}</div><div class="nm">${L.name}</div><div class="stars">${starsHtml(st[k] || 0)}</div><div class="best">${L.waves} vagues${L.paths.length > 1 ? ` · ${L.paths.length} routes` : ''}</div></button>`;
     }).join('');
   },
   'scr-math'() {

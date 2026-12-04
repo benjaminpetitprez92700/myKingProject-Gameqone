@@ -6,12 +6,29 @@ export const COLS = 9, ROWS = 13;
 
 // ---------- Niveaux (routes en coordonnées de cases, le château est au bout) ----------
 export const TD_LEVELS = [
-  { name: 'La plaine', waves: 8, gold: 140, paths: [[[1, -1], [1, 3], [7, 3], [7, 7], [1, 7], [1, 10], [4, 10], [4, 12]]] },
-  { name: 'Le gué', waves: 10, gold: 150, paths: [[[7, -1], [7, 2], [2, 2], [2, 5], [6, 5], [6, 8], [2, 8], [2, 10], [6, 10], [6, 12]]] },
-  { name: 'Les deux routes', waves: 12, gold: 180, paths: [[[1, -1], [1, 6], [4, 6], [4, 12]], [[7, -1], [7, 3], [5, 3], [5, 6], [4, 6], [4, 12]]] },
-  { name: 'Le col', waves: 12, gold: 170, paths: [[[4, -1], [4, 1], [1, 1], [1, 11], [7, 11], [7, 4], [4, 4], [4, 8], [5, 8], [5, 12]]] },
-  { name: 'La forteresse', waves: 15, gold: 220, paths: [[[0, 2], [6, 2], [6, 5], [2, 5], [2, 8], [7, 8], [7, 10], [4, 10], [4, 12]], [[8, 0], [8, 10], [7, 10]]] },
+  { name: 'La plaine', theme: 'prairie', waves: 8, gold: 140, paths: [[[1, -1], [1, 3], [7, 3], [7, 7], [1, 7], [1, 10], [4, 10], [4, 12]]] },
+  { name: 'Le gué', theme: 'prairie', waves: 10, gold: 150, paths: [[[7, -1], [7, 2], [2, 2], [2, 5], [6, 5], [6, 8], [2, 8], [2, 10], [6, 10], [6, 12]]] },
+  { name: 'Les deux routes', theme: 'prairie', waves: 12, gold: 180, paths: [[[1, -1], [1, 6], [4, 6], [4, 12]], [[7, -1], [7, 3], [5, 3], [5, 6], [4, 6], [4, 12]]] },
+  { name: 'Le col d\'automne', theme: 'automne', waves: 12, gold: 170, paths: [[[4, -1], [4, 1], [1, 1], [1, 11], [7, 11], [7, 4], [4, 4], [4, 8], [5, 8], [5, 12]]] },
+  { name: 'La forteresse', theme: 'prairie', waves: 15, gold: 220, paths: [[[0, 2], [6, 2], [6, 5], [2, 5], [2, 8], [7, 8], [7, 10], [4, 10], [4, 12]], [[8, 0], [8, 10], [7, 10]]] },
+  // nouveaux mondes : routes plus longues, plus d'entrées, ennemis plus résistants (golems, dragons)
+  { name: 'Les dunes', theme: 'desert', tier: 1, waves: 15, gold: 230, paths: [[[9, 1], [1, 1], [1, 4], [7, 4], [7, 7], [1, 7], [1, 10], [7, 10], [7, 12]]] },
+  { name: 'Le col enneigé', theme: 'neige', tier: 2, waves: 16, gold: 280, paths: [[[1, -1], [1, 2], [4, 2], [4, 5], [1, 5], [1, 9], [4, 9], [4, 12]], [[7, -1], [7, 5], [4, 5]]] },
+  { name: 'Le marais maudit', theme: 'marais', tier: 3, waves: 17, gold: 220, paths: [[[-1, 0], [7, 0], [7, 3], [2, 3], [2, 6], [6, 6], [6, 9], [1, 9], [1, 11], [5, 11], [5, 12]], [[9, 5], [8, 5], [8, 9], [6, 9]]] },
+  { name: 'La forge volcanique', theme: 'volcan', tier: 4, waves: 18, gold: 340, paths: [[[4, -1], [4, 2], [1, 2], [1, 6], [4, 6], [4, 9], [7, 9], [7, 12]], [[8, -1], [8, 4], [6, 4], [6, 6], [4, 6]], [[-1, 0], [1, 0], [1, 2]]] },
+  { name: 'La citadelle des ombres', theme: 'ombres', tier: 5, waves: 20, gold: 380, paths: [[[0, -1], [0, 3], [3, 3], [3, 1], [6, 1], [6, 5], [2, 5], [2, 8], [5, 8], [5, 10], [8, 10], [8, 12]], [[9, 3], [8, 3], [8, 5], [6, 5]], [[-1, 7], [1, 7], [1, 5], [2, 5]]] },
 ];
+
+// ---------- Mondes : teinte du sol, chemin, décor ----------
+const THEMES = {
+  prairie: { flowers: ['#ffe08a', '#ffb3c6', '#f5f5f5', '#c7a6ff'], tufts: ['rgba(40,80,20,0.8)', 'rgba(120,170,60,0.8)'], tree: 'leafy', leaf: ['#9ccc5a', '#4f8f35', '#1f4a1a'], bg: ['#2a4a24', '#0b140a'] },
+  automne: { overlay: ['color', 'rgba(190,110,40,0.55)'], flowers: ['#e8792b', '#c9401c', '#f2b33d', '#8a4a20'], tufts: ['rgba(110,70,20,0.8)', 'rgba(190,140,60,0.8)'], tree: 'leafy', leaf: ['#ffb347', '#d0611f', '#6a2410'], bg: ['#4a3420', '#150c06'] },
+  desert: { overlay: ['color', 'rgba(214,176,104,0.92)'], light: 'rgba(255,225,160,0.32)', flowers: ['#c9a56a', '#a88752', '#e8d4a8'], tufts: ['rgba(150,120,60,0.8)', 'rgba(190,160,90,0.8)'], tree: 'cactus', path: 'rgba(240,210,160,0.55)', bg: ['#6a5230', '#1e1408'] },
+  neige: { overlay: ['source-over', 'rgba(236,243,252,0.82)'], flowers: ['#ffffff', '#dfeaff'], tufts: ['rgba(150,170,190,0.7)', 'rgba(220,230,240,0.8)'], tree: 'pine', path: 'rgba(235,240,250,0.45)', bg: ['#3a4a5e', '#0c121a'] },
+  marais: { overlay: ['multiply', 'rgba(110,120,70,0.95)'], flowers: ['#c6d36a', '#8fae4a'], tufts: ['rgba(40,60,20,0.85)', 'rgba(120,130,50,0.8)'], tree: 'willow', leaf: ['#7f9a48', '#3f5a25', '#142410'], path: 'rgba(80,60,30,0.45)', puddles: true, bg: ['#28331c', '#080c05'] },
+  volcan: { overlay: ['source-over', 'rgba(38,30,28,0.86)'], flowers: null, tufts: null, tree: 'obsidian', path: 'rgba(110,100,95,0.5)', lava: true, bg: ['#4a1a0c', '#0e0402'] },
+  ombres: { overlay: ['multiply', 'rgba(90,70,140,0.95)'], flowers: ['#7fe7ff', '#b48cff', '#5ad1ff'], glow: true, tufts: ['rgba(40,30,70,0.8)', 'rgba(110,90,170,0.7)'], tree: 'leafy', leaf: ['#7a5cc0', '#3b2a6e', '#140c2a'], path: 'rgba(120,110,150,0.4)', mist: true, bg: ['#241a3a', '#06040c'] },
+};
 
 const TOWERS = {
   archer: { name: 'Archers', cost: 50, up: [40, 70], dmg: [8, 13, 20], rate: [1.4, 1.7, 2.1], range: [2.6, 2.9, 3.2], color: '#8b5a2b', desc: 'Rapide, touche aussi les volants' },
@@ -24,6 +41,8 @@ const ENEMIES = {
   coureur: { hp: 18, speed: 1.9, reward: 4, armor: 0, size: 0.25, color: '#f39c12' },
   chevalier: { hp: 95, speed: 0.7, reward: 11, armor: 3, size: 0.36, color: '#7f8c8d' },
   chauvesouris: { hp: 24, speed: 1.4, reward: 6, armor: 0, size: 0.27, color: '#5b2c6f', fly: true },
+  golem: { hp: 240, speed: 0.55, reward: 20, armor: 7, size: 0.42, color: '#7d7a72' },
+  dragon: { hp: 120, speed: 1.15, reward: 16, armor: 2, size: 0.38, color: '#c0392b', fly: true },
   boss: { hp: 650, speed: 0.5, reward: 90, armor: 5, size: 0.5, color: '#2c3e50' },
 };
 
@@ -35,8 +54,14 @@ function waveList(n, lvl) {
     if (n >= 2 && r < 3) t = 'coureur';
     if (n >= 4 && r >= 8) t = 'chevalier';
     if (n >= 5 && (r === 5 || r === 6)) t = 'chauvesouris';
+    // mondes supplémentaires : golems de pierre puis dragons, de plus en plus tôt
+    const tier = lvl.tier || 0;
+    if (tier >= 1 && n >= Math.max(5, 9 - tier) && r === 4) t = 'golem';
+    if (tier >= 3 && n >= Math.max(7, 12 - tier) && r === 2) t = 'dragon';
+    if (tier >= 5 && n >= 10 && r === 7) t = 'golem';
     out.push(t);
   }
+  for (let k = 0; k < (lvl.tier || 0) && n > 5; k++) out.push(k % 2 ? 'coureur' : 'soldat');
   if (n === lvl.waves) out.push('boss');
   else if (n % 5 === 0) out.push('chevalier', 'chevalier');
   return out;
@@ -208,7 +233,7 @@ export class TowerDefense {
   }
 
   _spawn(s) {
-    const E = ENEMIES[s.type], mult = 1 + 0.17 * (this.wave - 1) + 0.25 * this.opts.level;
+    const E = ENEMIES[s.type], L = this.opts.level, mult = 1 + 0.17 * (this.wave - 1) + 0.25 * Math.min(L, 5) + 0.12 * Math.max(0, L - 5);
     const route = this.routes[s.route];
     this.enemies.push({ type: s.type, route, seg: 0, x: route[0].x, y: route[0].y, hp: E.hp * mult, max: E.hp * mult, slowT: 0, slow: 0, wob: Math.random() * 6, dist: 0 });
   }
@@ -231,7 +256,7 @@ export class TowerDefense {
         // le chemin secondaire rejoint le principal : on continue sur la route principale
         const main = this.routes[0];
         if (e.route !== main) { const j = main.findIndex((p) => Math.abs(p.x - e.x) < 0.01 && Math.abs(p.y - e.y) < 0.01); if (j >= 0) { e.route = main; e.seg = j; continue; } }
-        e.done = true; this.lives -= e.type === 'boss' ? 5 : 1;
+        e.done = true; this.lives -= e.type === 'boss' ? 5 : e.type === 'golem' || e.type === 'dragon' ? 2 : 1;
         fx.thud(0.9); this._puff(e.x, e.y, '#ff6b6b', 10); this.shake = 0.3;
         this._hud();
       }
@@ -345,13 +370,34 @@ export class TowerDefense {
     g.save(); g.beginPath(); g.roundRect(-4, -4, W + 8, H + 8, 12); g.clip();
     // herbe (photo) + variations de teinte
     g.fillStyle = pat(g, 'grass', cs * 3.2) || '#5f9a3c'; g.fillRect(-4, -4, W + 8, H + 8);
+    const TH = THEMES[this.lv.theme] || THEMES.prairie;
     g.fillStyle = 'rgba(70,120,30,0.18)'; g.fillRect(-4, -4, W + 8, H + 8);
+    if (TH.overlay) { g.save(); g.globalCompositeOperation = TH.overlay[0]; g.fillStyle = TH.overlay[1]; g.fillRect(-4, -4, W + 8, H + 8); g.restore(); }
+    if (TH.light) { g.fillStyle = TH.light; g.fillRect(-4, -4, W + 8, H + 8); }
     for (let k = 0; k < 16; k++) {
       const x = r() * W, y = r() * H, rr = cs * (1.2 + r() * 2.2), dark = r() < 0.55;
       const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, dark ? 'rgba(20,45,10,0.28)' : 'rgba(190,210,110,0.18)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
     }
-    for (let k = 0; k < 22; k++) { const x = r() * W, y = r() * H; g.fillStyle = ['#ffe08a', '#ffb3c6', '#f5f5f5', '#c7a6ff'][k % 4]; for (let j = 0; j < 4; j++) { g.beginPath(); g.arc(x + (r() - 0.5) * 8, y + (r() - 0.5) * 8, 1.3, 0, Math.PI * 2); g.fill(); } }
+    if (TH.flowers) for (let k = 0; k < 22; k++) {
+      const x = r() * W, y = r() * H; g.fillStyle = TH.flowers[k % TH.flowers.length];
+      if (TH.glow) { g.save(); g.shadowColor = g.fillStyle; g.shadowBlur = 8; }
+      for (let j = 0; j < 4; j++) { g.beginPath(); g.arc(x + (r() - 0.5) * 8, y + (r() - 0.5) * 8, 1.3, 0, Math.PI * 2); g.fill(); }
+      if (TH.glow) g.restore();
+    }
+    // flaques du marais
+    if (TH.puddles) for (let k = 0; k < 7; k++) {
+      const x = r() * W, y = r() * H, rx = cs * (0.5 + r() * 0.7), ry = rx * (0.5 + r() * 0.3);
+      const gr = g.createRadialGradient(x - rx * 0.3, y - ry * 0.3, 1, x, y, rx); gr.addColorStop(0, '#5f7f74'); gr.addColorStop(0.7, '#2c4a42'); gr.addColorStop(1, 'rgba(30,45,30,0.9)');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rx, ry, r() * 3, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(220,240,230,0.25)'; g.beginPath(); g.ellipse(x - rx * 0.3, y - ry * 0.35, rx * 0.35, ry * 0.15, -0.3, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#5a8a3a'; for (let j = 0; j < 3; j++) { g.beginPath(); g.ellipse(x + (r() - 0.5) * rx, y + (r() - 0.5) * ry, 3, 2.2, r() * 3, 0, Math.PI * 2); g.fill(); }
+    }
+    // fissures de lave
+    if (TH.lava) for (let k = 0; k < 14; k++) {
+      let x = r() * W, y = r() * H; g.save(); g.shadowColor = '#ff6a00'; g.shadowBlur = 10; g.strokeStyle = k % 3 ? '#ff7a1a' : '#ffcf4a'; g.lineWidth = 1.4 + r() * 1.6; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 5; j++) { x += (r() - 0.5) * cs * 0.9; y += (r() - 0.5) * cs * 0.9; g.lineTo(x, y); } g.stroke(); g.restore();
+    }
     // chemin : ombre des bords, puis terre caillouteuse (photo) découpée sur le tracé
     g.lineCap = 'round'; g.lineJoin = 'round';
     g.save(); g.shadowColor = 'rgba(20,12,4,0.7)'; g.shadowBlur = cs * 0.35; g.strokeStyle = 'rgba(60,42,22,0.85)'; g.lineWidth = cs * 0.9; strokeRoutes(g); g.restore();
@@ -360,7 +406,7 @@ export class TowerDefense {
     mg.strokeStyle = '#000'; mg.lineWidth = cs * 0.8; strokeRoutes(mg);
     mg.globalCompositeOperation = 'source-in';
     mg.fillStyle = pat(mg, 'path', cs * 2.6) || '#c9a46a'; mg.fillRect(-10, -10, W + 20, H + 20);
-    mg.fillStyle = 'rgba(225,190,140,0.38)'; mg.fillRect(-10, -10, W + 20, H + 20);
+    mg.fillStyle = TH.path || 'rgba(225,190,140,0.38)'; mg.fillRect(-10, -10, W + 20, H + 20);
     mg.globalCompositeOperation = 'source-over';
     mg.strokeStyle = 'rgba(255,240,210,0.10)'; mg.lineWidth = cs * 0.4; strokeRoutes(mg);
     mg.strokeStyle = 'rgba(70,50,25,0.22)'; mg.lineWidth = cs * 0.05;
@@ -369,24 +415,26 @@ export class TowerDefense {
     mg.setLineDash([]);
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(m, 0, 0); g.restore();
     // touffes d'herbe au bord du chemin
-    for (let k = 0; k < 340; k++) {
+    if (TH.tufts) for (let k = 0; k < 340; k++) {
       const route = this.routes[k % this.routes.length], i = Math.floor(r() * (route.length - 1)), a = route[i], b = route[i + 1], t = r();
       const side = r() < 0.5 ? -1 : 1, nx = -(b.y - a.y), ny = b.x - a.x, nl = Math.hypot(nx, ny) || 1;
       const x = (a.x + (b.x - a.x) * t) * cs + (nx / nl) * side * cs * (0.38 + r() * 0.1), y = (a.y + (b.y - a.y) * t) * cs + (ny / nl) * side * cs * (0.38 + r() * 0.1);
-      g.strokeStyle = r() < 0.5 ? 'rgba(40,80,20,0.8)' : 'rgba(120,170,60,0.8)'; g.lineWidth = 1.2;
+      g.strokeStyle = r() < 0.5 ? TH.tufts[0] : TH.tufts[1]; g.lineWidth = 1.2;
       for (let j = 0; j < 3; j++) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 5, y - 3 - r() * 4); g.stroke(); }
     }
     // décor : arbres vus du dessus et rochers
     for (const [k, kind] of this.decor) {
       const [x, y] = k.split(',').map(Number), cx = (x + 0.5) * cs, cy = (y + 0.5) * cs;
-      if (kind === 'tree') {
+      if (kind === 'tree' && TH.tree !== 'leafy' && TH.tree !== 'willow') {
+        this._themedTree(g, TH.tree, cx, cy, cs, r);
+      } else if (kind === 'tree') {
         g.save(); g.filter = `blur(${Math.max(2, cs * 0.08)}px)`; g.fillStyle = 'rgba(0,0,0,0.42)';
         g.beginPath(); g.ellipse(cx + cs * 0.2, cy + cs * 0.24, cs * 0.44, cs * 0.36, 0.3, 0, Math.PI * 2); g.fill(); g.restore();
         const blobs = [[0, 0, 0.42], [-0.2, -0.12, 0.26], [0.18, -0.16, 0.24], [0.2, 0.14, 0.26], [-0.18, 0.18, 0.24], [0, -0.26, 0.2], [0.02, 0.04, 0.28]];
         for (const [ox, oy, rr] of blobs) {
           const bx = cx + ox * cs, by = cy + oy * cs, R = rr * cs;
           const gr = g.createRadialGradient(bx - R * 0.4, by - R * 0.45, R * 0.1, bx, by, R);
-          gr.addColorStop(0, '#9ccc5a'); gr.addColorStop(0.55, '#4f8f35'); gr.addColorStop(1, '#1f4a1a');
+          const L = TH.leaf || THEMES.prairie.leaf; gr.addColorStop(0, L[0]); gr.addColorStop(0.55, L[1]); gr.addColorStop(1, L[2]);
           g.fillStyle = gr; g.beginPath(); g.arc(bx, by, R, 0, Math.PI * 2); g.fill();
         }
         for (let j = 0; j < 40; j++) { const a = r() * Math.PI * 2, rr = r() * cs * 0.4; g.fillStyle = r() < 0.6 ? 'rgba(20,50,15,0.35)' : 'rgba(190,230,120,0.3)'; g.beginPath(); g.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 1 + r() * 1.5, 0, Math.PI * 2); g.fill(); }
@@ -417,6 +465,7 @@ export class TowerDefense {
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.roundRect(kx - s * 0.15, ky + s * 0.05, s * 0.3, s * 0.4, [s * 0.15, s * 0.15, 0, 0]); g.fill();
     g.fillStyle = '#5a4030'; g.fillRect(kx - 1, ky - s * 0.75, 2, s * 0.32);
     g.fillStyle = '#c0392b'; g.beginPath(); g.moveTo(kx + 1, ky - s * 0.75); g.lineTo(kx + s * 0.28, ky - s * 0.69); g.lineTo(kx + 1, ky - s * 0.62); g.fill();
+    if (TH.mist) for (let k = 0; k < 8; k++) { const x = r() * W, y = r() * H, rr = cs * (1.5 + r() * 2); const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, 'rgba(200,190,255,0.16)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
     // lumière chaude d'en haut à gauche et vignettage
     const sun = g.createLinearGradient(0, 0, W, H); sun.addColorStop(0, 'rgba(255,230,170,0.12)'); sun.addColorStop(1, 'rgba(0,0,30,0.12)');
     g.fillStyle = sun; g.fillRect(-4, -4, W + 8, H + 8);
@@ -424,6 +473,34 @@ export class TowerDefense {
     g.fillStyle = vg; g.fillRect(-4, -4, W + 8, H + 8);
     g.restore();
     return c;
+  }
+
+  // décor propre à chaque monde : cactus, sapin enneigé, rocher d'obsidienne
+  _themedTree(g, kind, cx, cy, cs, r) {
+    g.save(); g.filter = `blur(${Math.max(2, cs * 0.07)}px)`; g.fillStyle = 'rgba(0,0,0,0.4)';
+    g.beginPath(); g.ellipse(cx + cs * 0.18, cy + cs * 0.22, cs * 0.36, cs * 0.3, 0.3, 0, Math.PI * 2); g.fill(); g.restore();
+    if (kind === 'cactus') {
+      const arm = (x, y, w, h) => { const gr = g.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, '#7fbf5a'); gr.addColorStop(0.5, '#3f8a3a'); gr.addColorStop(1, '#1f4a22'); g.fillStyle = gr; g.beginPath(); g.roundRect(x, y, w, h, w / 2); g.fill(); };
+      arm(cx - cs * 0.11, cy - cs * 0.38, cs * 0.22, cs * 0.76); arm(cx - cs * 0.36, cy - cs * 0.18, cs * 0.16, cs * 0.34); arm(cx + cs * 0.2, cy - cs * 0.3, cs * 0.16, cs * 0.3);
+      g.fillStyle = '#3f8a3a'; g.fillRect(cx - cs * 0.3, cy + cs * 0.04, cs * 0.22, cs * 0.08); g.fillRect(cx + cs * 0.08, cy - cs * 0.06, cs * 0.18, cs * 0.08);
+      g.fillStyle = 'rgba(255,240,200,0.7)'; for (let j = 0; j < 14; j++) g.fillRect(cx + (r() - 0.5) * cs * 0.6, cy + (r() - 0.5) * cs * 0.7, 1.2, 1.2);
+      g.fillStyle = '#ff7fb0'; g.beginPath(); g.arc(cx, cy - cs * 0.38, cs * 0.06, 0, Math.PI * 2); g.fill();
+    } else if (kind === 'pine') {
+      for (const [k, rr] of [[0, 0.44], [1, 0.33], [2, 0.21]]) {
+        const pts = 9, y0 = cy - k * cs * 0.06;
+        g.fillStyle = ['#1f4a32', '#2a5e40', '#3a7450'][k]; g.beginPath();
+        for (let j = 0; j < pts * 2; j++) { const a = (j / (pts * 2)) * Math.PI * 2, R = (j % 2 ? 0.62 : 1) * rr * cs; g.lineTo(cx + Math.cos(a) * R, y0 + Math.sin(a) * R); }
+        g.closePath(); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.85)'; for (let j = 0; j < 6; j++) { const a = r() * Math.PI * 2, R = r() * rr * cs * 0.8; g.beginPath(); g.arc(cx + Math.cos(a) * R - 2, y0 + Math.sin(a) * R - 2, 1.5 + r() * 2.5, 0, Math.PI * 2); g.fill(); }
+      }
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy - cs * 0.12, cs * 0.06, 0, Math.PI * 2); g.fill();
+    } else {
+      // obsidienne fendue de lave
+      const pts = []; for (let j = 0; j < 7; j++) { const a = (j / 7) * Math.PI * 2, rr = cs * (0.26 + r() * 0.14); pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.85]); }
+      g.beginPath(); pts.forEach(([x, y], j) => (j ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+      const gr = g.createLinearGradient(cx - cs * 0.3, cy - cs * 0.3, cx + cs * 0.3, cy + cs * 0.3); gr.addColorStop(0, '#5a5560'); gr.addColorStop(0.5, '#25222a'); gr.addColorStop(1, '#0c0a0e'); g.fillStyle = gr; g.fill();
+      g.save(); g.shadowColor = '#ff6a00'; g.shadowBlur = 8; g.strokeStyle = '#ff8a2a'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx - cs * 0.15, cy - cs * 0.1); g.lineTo(cx, cy + cs * 0.02); g.lineTo(cx + cs * 0.12, cy - cs * 0.05); g.lineTo(cx + cs * 0.2, cy + cs * 0.12); g.stroke(); g.restore();
+    }
   }
 
   // socle en pavés (mis en cache par taille)
@@ -501,6 +578,34 @@ export class TowerDefense {
       blob(r * 0.62, 0, r * 0.24, r * 0.22, '#2b2b35', false);
       g.fillStyle = '#e0a526'; g.beginPath(); g.moveTo(r * 0.8, -r * 0.08); g.lineTo(r * 1.12, 0); g.lineTo(r * 0.8, r * 0.08); g.fill();
       g.fillStyle = '#fff'; g.fillRect(r * 0.66, -r * 0.14, r * 0.06, r * 0.06); g.fillRect(r * 0.66, r * 0.08, r * 0.06, r * 0.06);
+    } else if (e.type === 'dragon') {
+      // dragon rouge : grandes ailes membraneuses, cou et queue
+      const flap = Math.sin(T * 9);
+      for (const sd of [-1, 1]) {
+        g.fillStyle = hit ? '#fff' : sd < 0 ? '#9b2a1e' : '#b8342a';
+        g.beginPath(); g.moveTo(r * 0.25, sd * r * 0.2); g.quadraticCurveTo(r * 0.2, sd * r * (1.6 + flap * 0.4), -r * 0.4, sd * r * (1.9 + flap * 0.5));
+        g.lineTo(-r * 0.35, sd * r * 1.2); g.lineTo(-r * 0.7, sd * r * 1.3); g.lineTo(-r * 0.45, sd * r * 0.25); g.closePath(); g.fill();
+        g.strokeStyle = 'rgba(60,10,5,0.7)'; g.lineWidth = 1; for (const k of [0.6, 1.1]) { g.beginPath(); g.moveTo(r * 0.2, sd * r * 0.2); g.lineTo(-r * 0.4 * k, sd * r * 1.7 * k); g.stroke(); }
+      }
+      g.strokeStyle = hit ? '#fff' : '#8a2418'; g.lineWidth = r * 0.22; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(-r * 0.5, 0); g.quadraticCurveTo(-r * 1.1, Math.sin(T * 5) * r * 0.4, -r * 1.6, Math.sin(T * 5 + 1) * r * 0.3); g.stroke();
+      g.fillStyle = '#e8c24a'; g.beginPath(); g.moveTo(-r * 1.6, Math.sin(T * 5 + 1) * r * 0.3 - r * 0.15); g.lineTo(-r * 1.9, Math.sin(T * 5 + 1) * r * 0.3); g.lineTo(-r * 1.6, Math.sin(T * 5 + 1) * r * 0.3 + r * 0.15); g.fill();
+      g.fillStyle = hit ? '#fff' : lit(0, 0, r * 0.6, '#e2513f', '#7a1c12'); g.beginPath(); g.ellipse(0, 0, r * 0.7, r * 0.36, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#e8c24a'; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(k * r * 0.2 - r * 0.07, 0); g.lineTo(k * r * 0.2, -r * 0.14); g.lineTo(k * r * 0.2 + r * 0.07, 0); g.fill(); }
+      blob(r * 0.85, 0, r * 0.3, r * 0.22, '#c23a2c', false);
+      g.fillStyle = '#ffd34d'; g.fillRect(r * 0.92, -r * 0.13, r * 0.08, r * 0.06); g.fillRect(r * 0.92, r * 0.07, r * 0.08, r * 0.06);
+      g.strokeStyle = '#f0e0c0'; g.lineWidth = 1.5; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(r * 0.72, sd * r * 0.15); g.lineTo(r * 0.55, sd * r * 0.38); g.stroke(); }
+      if (Math.sin(T * 3) > 0.7) { g.fillStyle = 'rgba(255,170,40,0.8)'; g.beginPath(); g.moveTo(r * 1.1, 0); g.lineTo(r * 1.7, -r * 0.2); g.lineTo(r * 1.8, r * 0.05); g.lineTo(r * 1.65, r * 0.22); g.closePath(); g.fill(); }
+    } else if (e.type === 'golem') {
+      // golem de pierre : blocs massifs, mousse, yeux qui luisent
+      const stomp = Math.sin(T * 6);
+      for (const sd of [-1, 1]) { blob(stomp * sd * r * 0.3, sd * r * 0.42, r * 0.3, r * 0.22, '#5a5750'); }
+      for (const sd of [-1, 1]) { blob(-stomp * sd * r * 0.2 + r * 0.15, sd * r * 0.95, r * 0.3, r * 0.28, '#7d7a72'); }
+      g.fillStyle = hit ? '#fff' : lit(-r * 0.1, -r * 0.2, r * 0.9, '#a9a59a', '#45423c'); g.beginPath(); g.roundRect(-r * 0.6, -r * 0.75, r * 1.1, r * 1.5, r * 0.3); g.fill(); g.strokeStyle = ink; g.lineWidth = 1.2; g.stroke();
+      g.strokeStyle = 'rgba(30,28,24,0.55)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-r * 0.4, -r * 0.6); g.lineTo(-r * 0.1, -r * 0.1); g.lineTo(-r * 0.35, r * 0.4); g.moveTo(r * 0.2, -r * 0.5); g.lineTo(r * 0.05, r * 0.1); g.stroke();
+      g.fillStyle = 'rgba(90,140,60,0.85)'; for (const [mx, my] of [[-0.45, -0.5], [-0.2, 0.55], [0.3, -0.62]]) { g.beginPath(); g.arc(mx * r, my * r, r * 0.12, 0, Math.PI * 2); g.fill(); }
+      blob(r * 0.55, 0, r * 0.3, r * 0.34, '#8f8b80');
+      g.save(); g.shadowColor = '#7ff7ff'; g.shadowBlur = 8; g.fillStyle = '#9ffcff'; g.fillRect(r * 0.68, -r * 0.16, r * 0.1, r * 0.08); g.fillRect(r * 0.68, r * 0.08, r * 0.1, r * 0.08); g.restore();
     } else if (e.type === 'chevalier' || e.type === 'boss') {
       const boss = e.type === 'boss', wheelR = r * (boss ? 0.5 : 0.42), spin = T * 6;
       // attelage : bœuf (charrette) ou deux chevaux (char de guerre)
@@ -585,7 +690,7 @@ export class TowerDefense {
     const g = this.ctx, d = this.dpr, cs = this.cell;
     g.setTransform(d, 0, 0, d, 0, 0);
     const bg = g.createRadialGradient(this.vw / 2, this.vh / 2, 40, this.vw / 2, this.vh / 2, this.vh * 0.8);
-    bg.addColorStop(0, '#2a4a24'); bg.addColorStop(1, '#0b140a');
+    const TB = (THEMES[this.lv?.theme] || THEMES.prairie).bg; bg.addColorStop(0, TB[0]); bg.addColorStop(1, TB[1]);
     g.fillStyle = bg; g.fillRect(0, 0, this.vw, this.vh);
     if (!cs) return;
     if (this.shake > 0) g.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
