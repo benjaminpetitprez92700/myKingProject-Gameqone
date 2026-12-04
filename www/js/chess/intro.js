@@ -6,6 +6,7 @@ import * as THREE from '../../vendor/three.module.js';
 import { fx, audio, isSoundOn } from '../fx.js';
 
 const V3 = THREE.Vector3, V2 = THREE.Vector2;
+const sfx = (name, ...a) => { try { fx[name]?.(...a); } catch (e) {} };
 const DUR = 18.2, FLASH = 15.1;
 const smooth = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 const sqXZ = (s) => [s.charCodeAt(0) - 97 - 3.5, 3.5 - (+s[1] - 1)];
@@ -136,7 +137,7 @@ export function playChessIntro(onDone) {
     host.classList.add('out');
     setTimeout(() => { renderer?.dispose(); host.remove(); onDone?.(); }, 480);
   };
-  host.querySelector('.chi-skip').onclick = (e) => { e.stopPropagation(); fx.tap?.(); finish(); };
+  host.querySelector('.chi-skip').onclick = (e) => { e.stopPropagation(); sfx('tap'); finish(); };
   try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); } catch (e) { finish(); return; }
   const mobile = matchMedia('(pointer: coarse)').matches;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -297,6 +298,11 @@ export function playChessIntro(onDone) {
 
   const loop = (now) => {
     if (done) return;
+    try { frame(now); } catch (e) { console.error(e); }
+    if (t >= DUR) return finish();
+    raf = requestAnimationFrame(loop);
+  };
+  const frame = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
     // sous-titres et notation
     let cur = SUBS[0]; for (const s of SUBS) if (t >= s[0]) cur = s;
@@ -307,7 +313,7 @@ export function playChessIntro(onDone) {
     // coups
     for (const mv of MOVES) {
       if (t < mv.t0) continue;
-      if (!started.has(mv)) { started.add(mv); mv.pc = pieces[mv.a]; delete pieces[mv.a]; mv.victim = pieces[mv.b]; fx.whoosh?.(0.15); }
+      if (!started.has(mv)) { started.add(mv); mv.pc = pieces[mv.a]; delete pieces[mv.a]; mv.victim = pieces[mv.b]; sfx('whoosh', 0.15); }
       const u = Math.min(1, (t - mv.t0) / mv.d), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
       mv.pc.m.position.lerpVectors(mv.A, mv.B, e); mv.pc.m.position.y = Math.sin(u * Math.PI) * mv.hop;
       if (mv.victim && u > 0.78 && !mv.hit) {
@@ -315,14 +321,14 @@ export function playChessIntro(onDone) {
         const dir = mv.B.clone().sub(mv.A).setY(0).normalize();
         const queen = mv.victim.type === 'q';
         knock(mv.victim, dir, queen ? 1.35 : 1); burst(mv.B, queen ? 1.6 : 1, queen ? '#ffcf5a' : '#ffd9a0'); shake = queen ? 0.18 : 0.1;
-        fx.clack?.(); if (queen) fx.slam?.();
+        sfx('clack', 300); if (queen) sfx('slam');
       }
       if (u >= 1 && !landed.has(mv)) {
         landed.add(mv); pieces[mv.b] = mv.pc;
         for (let k = 0; k < 4; k++) puff(mv.B.clone().setY(0.05), { life: 1, s0: 0.15, s1: 0.6, a0: 0.3 });
-        if (!mv.victim) fx.tick?.();
-        if (mv.b === 'f7') { check = 1; fx.metal?.(0.6); }
-        if (mv.b === 'd5') { mate = 1; fx.metal?.(1); }
+        if (!mv.victim) sfx('tick');
+        if (mv.b === 'f7') { check = 1; sfx('metal', 0.6); }
+        if (mv.b === 'd5') { mate = 1; sfx('metal', 1); }
       }
     }
     // échec puis mat : halo rouge sous le roi noir
@@ -335,21 +341,21 @@ export function playChessIntro(onDone) {
     }
     // le roi bascule
     if (t > KING_FALL && bk) {
-      if (!kingFall) { kingFall = 0.0001; fx.fall?.(); }
+      if (!kingFall) { kingFall = 0.0001; sfx('fall'); }
       kingFall = Math.min(1, kingFall + dt * 1.25);
       const e = kingFall < 1 ? kingFall * kingFall : 1, bounce = kingFall >= 1 ? 0 : 0;
       bk.m.rotation.x = -e * (Math.PI / 2 - 0.12) - bounce; bk.m.position.y = Math.sin(e * Math.PI / 2) * 0.16;
-      if (kingFall >= 1 && !bk.thud) { bk.thud = true; fx.thud?.(1); shake = 0.12; for (let k = 0; k < 8; k++) puff(bk.m.position.clone().setY(0.08).add(new V3(0, 0, 0.5)), { life: 1.4, s0: 0.2, s1: 1, a0: 0.4 }); goldLight.position.set(bk.m.position.x, 1.5, bk.m.position.z + 0.6); }
+      if (kingFall >= 1 && !bk.thud) { bk.thud = true; sfx('thud', 1); shake = 0.12; for (let k = 0; k < 8; k++) puff(bk.m.position.clone().setY(0.08).add(new V3(0, 0, 0.5)), { life: 1.4, s0: 0.2, s1: 1, a0: 0.4 }); goldLight.position.set(bk.m.position.x, 1.5, bk.m.position.z + 0.6); }
     }
     goldLight.intensity = t > 14.2 && t < FLASH + 1 ? 22 * smooth(14.2, 14.8, t) * (1 - smooth(FLASH, FLASH + 1, t)) : 0;
-    if (t >= FLASH && !title.classList.contains('on')) { title.classList.add('on'); flash.classList.add('on'); fx.star?.(3); }
+    if (t >= FLASH && !title.classList.contains('on')) { title.classList.add('on'); flash.classList.add('on'); sfx('star', 3); }
 
     // pièces projetées, particules
     for (const f of flying) {
       f.t += dt; f.v.y -= 9.8 * dt; f.m.position.addScaledVector(f.v, dt);
       f.m.rotation.x += f.spin.x * dt; f.m.rotation.y += f.spin.y * dt; f.m.rotation.z += f.spin.z * dt;
       const floor = Math.abs(f.m.position.x) < 4.5 && Math.abs(f.m.position.z) < 4.5 ? 0.1 : -0.2;
-      if (f.m.position.y < floor) { f.m.position.y = floor; f.v.multiplyScalar(0.35); f.v.y = Math.abs(f.v.y) * 0.5; f.spin.multiplyScalar(0.5); if (!f.bonk) { f.bonk = true; fx.clack?.(); } }
+      if (f.m.position.y < floor) { f.m.position.y = floor; f.v.multiplyScalar(0.35); f.v.y = Math.abs(f.v.y) * 0.5; f.spin.multiplyScalar(0.5); if (!f.bonk) { f.bonk = true; sfx('clack', 300); } }
     }
     for (let k = parts.length - 1; k >= 0; k--) {
       const p = parts[k]; p.t += dt; const u = p.t / p.life;
@@ -368,8 +374,6 @@ export function playChessIntro(onDone) {
     if (shake > 0) { shake = Math.max(0, shake - dt * 0.5); p.x += (rnd() - 0.5) * shake; p.y += (rnd() - 0.5) * shake; }
     cam.position.copy(p); cam.lookAt(a);
     renderer.render(scene, cam);
-    if (t >= DUR) return finish();
-    raf = requestAnimationFrame(loop);
   };
   raf = requestAnimationFrame(loop);
 }
