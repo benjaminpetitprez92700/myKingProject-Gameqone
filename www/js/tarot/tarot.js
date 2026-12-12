@@ -17,6 +17,8 @@ export const CHELEMS = { none: 0, annonceReussi: 400, nonAnnonceReussi: 200, ann
 // Annonces (poignée, petit au bout, chelem) : seul celui qui l'a marque la prime, payée par chacun des autres.
 export const HOUSE = { petite: 10, pousse: 20, garde: 40, sans: 80, contre: 160 };
 export const PETIT_AU_BOUT = 10;
+// misère (pas d'atout ou pas d'honneur) : chacun des autres paie 10 (+40 / −10 à 5 joueurs) ; un joueur peut en avoir deux
+export const MISERE = 10;
 // poignées de la maison : chacun des autres paie 10 / 20 / 30 (soit +40 / +80 / +120 pour celui qui la montre)
 export const HOUSE_POIGNEES = { none: 0, simple: 10, double: 20, triple: 30 };
 export const roundTen = (x) => Math.round(Math.abs(x) / 10 + 1e-9) * 10;
@@ -29,7 +31,8 @@ function bonus(scores, who, value) {
 
 // Calcule les points de chaque joueur pour une manche.
 // r = { v, taker, partner (index ou null = seul), contract, bouts, points, petit (index du joueur ou 'none'),
-//       poignee, poigneeBy (index), chelem }
+//       poignees ({ index: 'simple'|'double'|'triple' }, plusieurs joueurs possibles),
+//       miseres ({ index: nombre }), chelem } — anciennes manches : poignee + poigneeBy
 export function scoreRound(r, n = 5) {
   if (r.v !== 2) return scoreLegacy(r, n);
   // saisie simple : gagné / perdu + écart ; sinon (anciennes saisies) à partir des points et des bouts
@@ -44,7 +47,9 @@ export function scoreRound(r, n = 5) {
   if (alone) scores[r.taker] = att * (n - 1);
   else { scores[r.taker] = att * 2; scores[r.partner] = att; }
   if (r.petit != null && r.petit !== 'none') bonus(scores, +r.petit, PETIT_AU_BOUT);
-  if (r.poignee && r.poignee !== 'none') bonus(scores, r.poigneeBy ?? r.taker, HOUSE_POIGNEES[r.poignee]);
+  if (r.poignees) Object.entries(r.poignees).forEach(([i, k]) => bonus(scores, +i, HOUSE_POIGNEES[k] || 0));
+  else if (r.poignee && r.poignee !== 'none') bonus(scores, r.poigneeBy ?? r.taker, HOUSE_POIGNEES[r.poignee]);
+  if (r.miseres) Object.entries(r.miseres).forEach(([i, c]) => bonus(scores, +i, MISERE * (+c || 0)));
   if (r.chelem && r.chelem !== 'none') bonus(scores, r.taker, CHELEMS[r.chelem]);
   return { scores, made, diff, need, att, ecart, value: HOUSE[r.contract] };
 }

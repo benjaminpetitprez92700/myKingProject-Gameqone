@@ -1,5 +1,5 @@
 // Écrans du compteur de tarot : saisie des joueurs, feuille de marque, saisie d'une manche, podium.
-import { CONTRACTS, HOUSE, HOUSE_POIGNEES, PETIT_AU_BOUT, scoreRound, totals } from './tarot.js';
+import { CONTRACTS, HOUSE, HOUSE_POIGNEES, PETIT_AU_BOUT, MISERE, scoreRound, totals } from './tarot.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => (n > 0 ? '+' : '') + n;
@@ -64,16 +64,27 @@ export function mountTarot({ root, modal, getGame, saveGame, defaultNames, fx, c
   // ---------- Saisie d'une manche ----------
   function openRound(game, editIdx = null) {
     const P = game.players;
-    const r = editIdx != null ? { ...game.rounds[editIdx] } : { v: 2, taker: null, partner: undefined, contract: 'garde', won: 1, gap: 0, petit: 'none', poignee: 'none', poigneeBy: null, chelem: 'none' };
+    const r = editIdx != null ? { ...game.rounds[editIdx] } : { v: 2, taker: null, partner: undefined, contract: 'garde', won: 1, gap: 0, petit: 'none', poignees: {}, miseres: {}, chelem: 'none' };
+    // anciennes saisies (une seule poignée) → nouveau format, même total
+    if (r.v === 2 && !r.poignees) {
+      r.poignees = r.poignee && r.poignee !== 'none' ? { [r.poigneeBy ?? r.taker ?? 0]: r.poignee } : {};
+      delete r.poignee; delete r.poigneeBy;
+    }
+    r.poignees = { ...(r.poignees || {}) }; r.miseres = { ...(r.miseres || {}) };
+    const nAnn = () => (r.petit != null && r.petit !== 'none') + Object.keys(r.poignees).length + Object.values(r.miseres).reduce((a, c) => a + c, 0) + (r.chelem && r.chelem !== 'none');
+    const PK = ['simple', 'double', 'triple'];
+    const annGrid = () => `<div class="tr-ann-grid">${P.map((p, i) => `<div class="tr-ann-row"><span class="nm">${esc(p)}</span>
+        <button class="tr-chip ${r.poignees[i] ? 'on' : ''}" data-pg="${i}">✋ ${r.poignees[i] ? r.poignees[i][0].toUpperCase() + r.poignees[i].slice(1) + ` +${HOUSE_POIGNEES[r.poignees[i]] * (P.length - 1)}` : 'Poignée'}</button>
+        <button class="tr-chip ${r.miseres[i] ? 'on' : ''}" data-ms="${i}">😶 ${r.miseres[i] ? `Misère${r.miseres[i] > 1 ? ' ×2' : ''} +${MISERE * (P.length - 1) * r.miseres[i]}` : 'Misère'}</button></div>`).join('')}</div>`;
     const card = modal.querySelector('.card');
     const seg = (key, items, cls = '') => `<div class="seg wrap ${cls}" data-k="${key}">${items.map(([v, l]) => `<button data-v="${v}" class="${String(r[key]) === String(v) ? 'sel' : ''}">${l}</button>`).join('')}</div>`;
     let annOpen = false;
     const preview = (res) => `<div class="tr-preview ${res ? (res.made ? 'ok' : 'ko') : ''}">
           ${res ? `<b>${res.made ? `Contrat gagné de ${Math.abs(res.diff)}` : `Contrat perdu de ${Math.abs(res.diff)}`}</b> <span class="muted">(${CONTRACTS.find((c) => c.id === r.contract).name} ${res.value} + écart arrondi ${res.ecart} = ${res.value + res.ecart} ${res.made ? 'gagnés' : 'perdus'})</span>
-            <div class="pv">${P.map((p, i) => `<span><i>${esc(p)}</i><b class="${res.scores[i] < 0 ? 'neg' : 'pos'}">${fmt(res.scores[i])}</b></span>`).join('')}</div>` : `<span class="muted">${r.taker == null || r.partner === undefined ? 'Choisis le preneur et son partenaire.' : 'Choisis qui a montré la poignée.'}</span>`}
+            <div class="pv">${P.map((p, i) => `<span><i>${esc(p)}</i><b class="${res.scores[i] < 0 ? 'neg' : 'pos'}">${fmt(res.scores[i])}</b></span>`).join('')}</div>` : `<span class="muted">Choisis le preneur et son partenaire.</span>`}
         </div>`;
     const draw = () => {
-      const ready = r.taker != null && r.partner !== undefined && (!r.poignee || r.poignee === 'none' || r.poigneeBy != null);
+      const ready = r.taker != null && r.partner !== undefined;
       const res = ready ? scoreRound(r) : null;
       card.innerHTML = `
         <h2>${editIdx != null ? `Manche ${editIdx + 1}` : 'Nouvelle manche'}</h2>
@@ -84,10 +95,10 @@ export function mountTarot({ root, modal, getGame, saveGame, defaultNames, fx, c
           <h4>Résultat</h4><div class="tr-big tr-won">${seg('won', [[1, '✅ Gagné'], [0, '❌ Perdu']])}</div>
           <h4>Points ${r.won ? 'gagnés' : 'perdus'} <small>(tape l'écart au clavier, arrondi à la dizaine : 4,5 → 0 ; 5 → 10)</small></h4>
           <div class="pts-row"><input type="text" inputmode="decimal" autocomplete="off" placeholder="ex : 12" value="${r.gap ? String(r.gap).replace('.', ',') : ''}" id="trPts"><span>points</span></div>
-          <details class="tr-annonces" ${annOpen || ((r.petit != null && r.petit !== 'none') + (r.poignee && r.poignee !== 'none') + (r.chelem && r.chelem !== 'none')) ? 'open' : ''}><summary>➕ Annonces <small>(petit au bout, poignée, chelem${((r.petit != null && r.petit !== 'none') + (r.poignee && r.poignee !== 'none') + (r.chelem && r.chelem !== 'none')) ? ` · ${(r.petit != null && r.petit !== 'none') + (r.poignee && r.poignee !== 'none') + (r.chelem && r.chelem !== 'none')} choisie(s)` : ''})</small></summary>
+          <details class="tr-annonces" ${annOpen || nAnn() ? 'open' : ''}><summary>➕ Annonces <small>(petit au bout, poignées, misères, chelem${nAnn() ? ` · ${nAnn()} choisie(s)` : ''} — tout se cumule)</small></summary>
           <h4>Petit au bout <small>(qui l'a mené au bout ? +${PETIT_AU_BOUT * (P.length - 1)} / −${PETIT_AU_BOUT} les autres)</small></h4>${seg('petit', [['none', 'Personne'], ...P.map((p, i) => [i, esc(p)])], 'players')}
-          <h4>Poignée</h4>${seg('poignee', Object.keys(HOUSE_POIGNEES).map((k) => [k, k === 'none' ? 'Aucune' : `${k[0].toUpperCase() + k.slice(1)} <small>+${HOUSE_POIGNEES[k] * (P.length - 1)} / −${HOUSE_POIGNEES[k]}</small>`]))}
-          ${r.poignee && r.poignee !== 'none' ? `<h4>Qui a montré la poignée ?</h4>${seg('poigneeBy', P.map((p, i) => [i, esc(p)]), 'players')}` : ''}
+          <h4>Poignées et misères <small>(touche pour changer · poignée : simple +${HOUSE_POIGNEES.simple * (P.length - 1)}, double +${HOUSE_POIGNEES.double * (P.length - 1)}, triple +${HOUSE_POIGNEES.triple * (P.length - 1)} · misère +${MISERE * (P.length - 1)} / −${MISERE} les autres, deux misères possibles)</small></h4>
+          ${annGrid()}
           <h4>Chelem</h4>${seg('chelem', [['none', 'Non'], ['annonceReussi', 'Annoncé réussi'], ['nonAnnonceReussi', 'Non annoncé réussi'], ['annonceChute', 'Annoncé chuté']])}
           </details>
         </div>
@@ -101,9 +112,18 @@ export function mountTarot({ root, modal, getGame, saveGame, defaultNames, fx, c
       card.querySelectorAll('.seg[data-k] button').forEach((b) => (b.onclick = () => {
         const k = b.parentElement.dataset.k; let v = b.dataset.v;
         v = v === 'null' ? null : /^\d+$/.test(v) ? +v : v;
-        if (k === 'poignee' && v !== 'none' && r.poigneeBy == null) r.poigneeBy = r.taker;
         r[k] = v;
         if (k === 'taker' && r.partner === v) r.partner = undefined;
+        fx.tick(); keepScroll(draw);
+      }));
+      card.querySelectorAll('[data-pg]').forEach((b) => (b.onclick = () => {
+        const i = +b.dataset.pg; const k = PK[PK.indexOf(r.poignees[i]) + 1];
+        if (k) r.poignees[i] = k; else delete r.poignees[i];
+        fx.tick(); keepScroll(draw);
+      }));
+      card.querySelectorAll('[data-ms]').forEach((b) => (b.onclick = () => {
+        const i = +b.dataset.ms; const c = ((r.miseres[i] || 0) + 1) % 3;
+        if (c) r.miseres[i] = c; else delete r.miseres[i];
         fx.tick(); keepScroll(draw);
       }));
       const ptsIn = card.querySelector('#trPts');
@@ -111,7 +131,7 @@ export function mountTarot({ root, modal, getGame, saveGame, defaultNames, fx, c
       // pendant la saisie : on ne met à jour que le résumé du bas (pas de redessin, le clavier reste ouvert et « Valider » reste cliquable)
       ptsIn.oninput = () => {
         r.gap = Math.max(0, Math.min(91, Math.round((num(ptsIn.value) || 0) * 2) / 2));
-        const ok = r.taker != null && r.partner !== undefined && (!r.poignee || r.poignee === 'none' || r.poigneeBy != null);
+        const ok = r.taker != null && r.partner !== undefined;
         card.querySelector('.tr-preview').outerHTML = preview(ok ? scoreRound(r) : null);
       };
       ptsIn.onkeydown = (e) => { if (e.key === 'Enter') ptsIn.blur(); };
