@@ -57,15 +57,15 @@ export const TD_WORLDS = [
 const THEMES = {
   prairie: { flowers: ['#ffe08a', '#ffb3c6', '#f5f5f5', '#c7a6ff'], tufts: ['rgba(40,80,20,0.8)', 'rgba(120,170,60,0.8)'], tree: 'leafy', leaf: ['#9ccc5a', '#4f8f35', '#1f4a1a'], bg: ['#2a4a24', '#0b140a'] },
   automne: { overlay: ['color', 'rgba(190,110,40,0.55)'], flowers: ['#e8792b', '#c9401c', '#f2b33d', '#8a4a20'], tufts: ['rgba(110,70,20,0.8)', 'rgba(190,140,60,0.8)'], tree: 'leafy', leaf: ['#ffb347', '#d0611f', '#6a2410'], bg: ['#4a3420', '#150c06'] },
-  desert: { overlay: ['color', 'rgba(214,176,104,0.92)'], light: 'rgba(255,225,160,0.32)', flowers: ['#c9a56a', '#a88752', '#e8d4a8'], tufts: ['rgba(150,120,60,0.8)', 'rgba(190,160,90,0.8)'], tree: 'cactus', path: 'rgba(240,210,160,0.55)', bg: ['#6a5230', '#1e1408'] },
-  neige: { overlay: ['source-over', 'rgba(236,243,252,0.82)'], flowers: ['#ffffff', '#dfeaff'], tufts: ['rgba(150,170,190,0.7)', 'rgba(220,230,240,0.8)'], tree: 'pine', path: 'rgba(235,240,250,0.45)', bg: ['#3a4a5e', '#0c121a'] },
-  marais: { overlay: ['multiply', 'rgba(110,120,70,0.95)'], flowers: ['#c6d36a', '#8fae4a'], tufts: ['rgba(40,60,20,0.85)', 'rgba(120,130,50,0.8)'], tree: 'willow', leaf: ['#7f9a48', '#3f5a25', '#142410'], path: 'rgba(80,60,30,0.45)', puddles: true, bg: ['#28331c', '#080c05'] },
-  volcan: { overlay: ['source-over', 'rgba(38,30,28,0.86)'], flowers: null, tufts: null, tree: 'obsidian', path: 'rgba(110,100,95,0.5)', lava: true, bg: ['#4a1a0c', '#0e0402'] },
+  desert: { real: 1, overlay: ['color', 'rgba(214,176,104,0.92)'], light: 'rgba(255,225,160,0.32)', flowers: ['#c9a56a', '#a88752', '#e8d4a8'], tufts: ['rgba(150,120,60,0.8)', 'rgba(190,160,90,0.8)'], tree: 'cactus', path: 'rgba(240,210,160,0.55)', bg: ['#6a5230', '#1e1408'] },
+  neige: { real: 1, overlay: ['source-over', 'rgba(236,243,252,0.82)'], flowers: ['#ffffff', '#dfeaff'], tufts: ['rgba(150,170,190,0.7)', 'rgba(220,230,240,0.8)'], tree: 'pine', path: 'rgba(235,240,250,0.45)', bg: ['#3a4a5e', '#0c121a'] },
+  marais: { real: 1, overlay: ['multiply', 'rgba(110,120,70,0.95)'], flowers: ['#c6d36a', '#8fae4a'], tufts: ['rgba(40,60,20,0.85)', 'rgba(120,130,50,0.8)'], tree: 'willow', leaf: ['#7f9a48', '#3f5a25', '#142410'], path: 'rgba(80,60,30,0.45)', puddles: true, bg: ['#28331c', '#080c05'] },
+  volcan: { real: 1, overlay: ['source-over', 'rgba(38,30,28,0.86)'], flowers: null, tufts: null, tree: 'obsidian', path: 'rgba(110,100,95,0.5)', lava: true, bg: ['#4a1a0c', '#0e0402'] },
   foret: { overlay: ['multiply', 'rgba(120,150,100,0.95)'], flowers: ['#e74c3c', '#f5f5f5', '#e74c3c'], mushrooms: true, tufts: ['rgba(20,50,15,0.85)', 'rgba(90,140,50,0.8)'], tree: 'leafy', leaf: ['#6fae4a', '#2f6b2a', '#0f2a10'], decorN: 22, path: 'rgba(120,90,50,0.4)', bg: ['#1c3418', '#050c04'] },
   ville: { ground: 'cobble', overlay: ['multiply', 'rgba(205,195,180,0.85)'], light: 'rgba(255,240,215,0.12)', flowers: null, tufts: null, tree: 'house', decorN: 16, path: 'rgba(210,200,180,0.5)', bg: ['#3a3530', '#0e0c0a'] },
   plage: { overlay: ['color', 'rgba(226,200,140,0.9)'], light: 'rgba(255,240,200,0.3)', flowers: ['#f7e6c4', '#e8b4a0', '#ffffff'], tufts: ['rgba(120,140,60,0.7)', 'rgba(170,170,90,0.7)'], tree: 'palm', lagoons: true, decorN: 12, path: 'rgba(250,235,200,0.5)', bg: ['#1f5a72', '#062030'] },
   mine: { overlay: ['source-over', 'rgba(42,38,46,0.88)'], flowers: ['#7ff7ff', '#ff7fe0', '#9fff8a'], glow: true, tufts: null, tree: 'crystal', decorN: 14, path: 'rgba(90,80,70,0.55)', rails: true, bg: ['#1c1830', '#04030a'] },
-  ombres: { overlay: ['multiply', 'rgba(90,70,140,0.95)'], flowers: ['#7fe7ff', '#b48cff', '#5ad1ff'], glow: true, tufts: ['rgba(40,30,70,0.8)', 'rgba(110,90,170,0.7)'], tree: 'leafy', leaf: ['#7a5cc0', '#3b2a6e', '#140c2a'], path: 'rgba(120,110,150,0.4)', mist: true, bg: ['#241a3a', '#06040c'] },
+  ombres: { real: 1, overlay: ['multiply', 'rgba(90,70,140,0.95)'], flowers: ['#7fe7ff', '#b48cff', '#5ad1ff'], glow: true, tufts: ['rgba(40,30,70,0.8)', 'rgba(110,90,170,0.7)'], tree: 'leafy', leaf: ['#7a5cc0', '#3b2a6e', '#140c2a'], path: 'rgba(120,110,150,0.4)', mist: true, bg: ['#241a3a', '#06040c'] },
 };
 
 const TOWERS = {
@@ -132,6 +132,39 @@ function loadTex() {
   return texLoading;
 }
 
+// Monde 2 « ultra réaliste » : sols photographiés (photogrammétrie) et modèles 3D scannés de vrais rochers,
+// arbres et plantes (Poly Haven, CC0 : désert du Namaqualand, forêt de pins…). Rendus vus du dessus et
+// éclairés hors ligne (cartes de normales, soleil en haut à gauche) puis embarqués en WebP.
+const REAL = {
+  desert: { tree: ['desert_tree1', 'desert_tree2'], rock: ['desert_rock1', 'desert_rock2'], plant: ['desert_plant', 'desert_rock2'], tile: 4.4, ptile: 2.2, ptint: 'rgba(80,45,15,0.38)', grade: 'rgba(255,170,80,0.10)', weather: 'sand' },
+  neige: { tree: ['neige_tree1', 'neige_tree2', 'neige_plant'], rock: ['neige_rock1'], plant: ['neige_rock1'], tile: 4.6, ptile: 1.8, ptint: 'rgba(255,255,255,0.12)', grade: 'rgba(140,180,255,0.12)', weather: 'snow' },
+  marais: { tree: ['marais_tree1'], rock: ['marais_rock1', 'marais_log'], plant: ['marais_plant', 'marais_log'], tile: 3.6, ptile: 2.4, ptint: 'rgba(90,60,30,0.10)', grade: 'rgba(40,70,30,0.10)', weather: 'fog', water: 1 },
+  volcan: { tree: ['volcan_rock1', 'volcan_rock2'], rock: ['volcan_rock1', 'volcan_rock2'], plant: ['volcan_rock1', 'volcan_rock2'], tile: 4.0, ptile: 2.2, ptint: 'rgba(60,50,45,0.15)', grade: 'rgba(255,70,10,0.10)', weather: 'embers' },
+  ombres: { tree: ['ombres_tree1'], rock: ['ombres_rock1', 'ombres_log'], plant: ['ombres_rock1', 'ombres_log'], tile: 3.8, ptile: 2.2, ptint: 'rgba(200,190,230,0.10)', grade: 'rgba(70,30,150,0.16)', weather: 'mist' },
+};
+const RTEX = {};
+const rtLoads = {};
+function loadReal(theme) {
+  const R = REAL[theme]; if (!R) return Promise.resolve();
+  if (rtLoads[theme]) return rtLoads[theme];
+  const T = (RTEX[theme] = { s: {} });
+  const img = (src, put) => new Promise((res) => { const im = new Image(); im.onload = () => { put(im); res(); }; im.onerror = res; im.src = src; });
+  const names = [...new Set([...R.tree, ...R.rock, ...R.plant])];
+  return (rtLoads[theme] = Promise.all([
+    img(`textures/td2/td2_${theme}_ground.webp`, (im) => (T.ground = im)),
+    img(`textures/td2/td2_${theme}_path.webp`, (im) => (T.path = im)),
+    R.water ? img('textures/waternormals.jpg', (im) => (T.water = im)) : null,
+    ...names.map((n) => img(`textures/td2/td2s_${n}.webp`, (im) => (T.s[n] = im))),
+  ]));
+}
+// silhouette noire d'un sprite, pour son ombre portée (mise en cache)
+function silhouette(im) {
+  if (im._sil) return im._sil;
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+  const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  return (im._sil = c);
+}
+
 const FAST = new Set(['coureur', 'loup', 'voleur', 'araignee', 'perroquet']);
 
 export class TowerDefense {
@@ -183,7 +216,8 @@ export class TowerDefense {
       if (!this.road.has(`${x},${y}`) && !this._nearCastle(x, y)) this.decor.set(`${x},${y}`, r() < 0.65 ? 'tree' : 'rock');
     }
     window.addEventListener('resize', this._onResize);
-    loadTex().then(() => { this.bg = null; this._baseCache = null; });
+    this.wx = null;
+    (TH0.real ? Promise.all([loadTex(), loadReal(this.lv.theme)]) : loadTex()).then(() => { this.bg = null; this._baseCache = null; });
     this.resize();
     this._hud(); this._ui();
     if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame(this._loop); }
@@ -465,6 +499,34 @@ export class TowerDefense {
     g.save(); g.beginPath(); g.roundRect(-4, -4, W + 8, H + 8, 12); g.clip();
     // herbe (photo) + variations de teinte
     const TH = THEMES[this.lv.theme] || THEMES.prairie;
+    const RT = TH.real && RTEX[this.lv.theme]?.ground ? RTEX[this.lv.theme] : null, RD = REAL[this.lv.theme];
+    const realPat = (ctx, im, size, rot = 0) => { const p = ctx.createPattern(im, 'repeat'); p.setTransform(new DOMMatrix().rotate(rot).scale(size / im.width)); return p; };
+    // dessine un sprite scanné avec son ombre portée douce (soleil en haut à gauche)
+    const sprite = (name, cx, cy, size, rot = 0, sh = 0.16) => {
+      const im = RT?.s[name]; if (!im) return;
+      const k = size / Math.max(im.width, im.height), w = im.width * k, h = im.height * k;
+      g.save(); g.translate(cx + size * sh * 0.8, cy + size * sh); g.rotate(rot); g.globalAlpha = 0.55; g.filter = `blur(${Math.max(1.5, size * 0.05)}px)`;
+      g.drawImage(silhouette(im), -w / 2, -h / 2, w, h); g.restore();
+      g.save(); g.translate(cx, cy); g.rotate(rot); g.drawImage(im, -w / 2, -h / 2, w, h); g.restore();
+    };
+    const onRoad = (x, y) => this.road.has(`${Math.floor(x / cs)},${Math.floor(y / cs)}`);
+    if (RT) {
+      // sol photo + une 2e couche tournée et agrandie pour casser la répétition des tuiles
+      g.fillStyle = realPat(g, RT.ground, cs * RD.tile); g.fillRect(-4, -4, W + 8, H + 8);
+      g.save(); g.globalAlpha = 0.38; g.fillStyle = realPat(g, RT.ground, cs * RD.tile * 1.7, 90); g.fillRect(-4, -4, W + 8, H + 8); g.restore();
+      // grandes variations de terrain (zones plus sombres / plus claires)
+      for (let k = 0; k < 14; k++) {
+        const x = r() * W, y = r() * H, rr = cs * (1.5 + r() * 2.5), dark = r() < 0.6;
+        const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, dark ? 'rgba(0,0,0,0.22)' : 'rgba(255,250,235,0.10)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+      }
+      // végétation et cailloux épars (décor seulement, ne bloque rien)
+      for (let k = 0; k < 26; k++) {
+        const x = r() * W, y = r() * H, n = RD.plant[Math.floor(r() * RD.plant.length)];
+        if (!onRoad(x, y)) sprite(n, x, y, cs * (n.includes('plant') ? 0.38 + r() * 0.3 : 0.16 + r() * 0.18), r() * 6.28, 0.1);
+      }
+    }
+    if (RT) { /* sol réaliste déjà posé */ } else {
     g.fillStyle = (TH.ground === 'cobble' ? pat(g, 'cobble', cs * 2.2) : pat(g, 'grass', cs * 3.2)) || '#5f9a3c'; g.fillRect(-4, -4, W + 8, H + 8);
     if (TH.ground !== 'cobble') { g.fillStyle = 'rgba(70,120,30,0.18)'; g.fillRect(-4, -4, W + 8, H + 8); }
     if (TH.overlay) { g.save(); g.globalCompositeOperation = TH.overlay[0]; g.fillStyle = TH.overlay[1]; g.fillRect(-4, -4, W + 8, H + 8); g.restore(); }
@@ -474,14 +536,28 @@ export class TowerDefense {
       const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, dark ? 'rgba(20,45,10,0.28)' : 'rgba(190,210,110,0.18)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
     }
-    if (TH.flowers) for (let k = 0; k < 22; k++) {
+    }
+    if (TH.flowers && !RT) for (let k = 0; k < 22; k++) {
       const x = r() * W, y = r() * H; g.fillStyle = TH.flowers[k % TH.flowers.length];
       if (TH.glow) { g.save(); g.shadowColor = g.fillStyle; g.shadowBlur = 8; }
       for (let j = 0; j < 4; j++) { g.beginPath(); g.arc(x + (r() - 0.5) * 8, y + (r() - 0.5) * 8, 1.3, 0, Math.PI * 2); g.fill(); }
       if (TH.glow) g.restore();
     }
     // flaques du marais
-    if (TH.puddles) for (let k = 0; k < 7; k++) {
+    if (TH.puddles && RT) for (let k = 0; k < 7; k++) {
+      // eau stagnante : vase sombre, rides (vraie carte de normales d'eau), reflet du ciel, berge boueuse
+      const x = r() * W, y = r() * H, rx = cs * (0.55 + r() * 0.7), ry = rx * (0.5 + r() * 0.3), a = r() * 3;
+      if (onRoad(x, y)) continue;
+      g.save(); g.filter = `blur(${cs * 0.08}px)`; g.fillStyle = 'rgba(40,30,15,0.7)'; g.beginPath(); g.ellipse(x, y, rx * 1.15, ry * 1.2, a, 0, Math.PI * 2); g.fill(); g.restore();
+      g.save(); g.beginPath(); g.ellipse(x, y, rx, ry, a, 0, Math.PI * 2); g.clip();
+      const gr = g.createLinearGradient(x - rx, y - ry, x + rx, y + ry); gr.addColorStop(0, '#5d6f6a'); gr.addColorStop(0.45, '#26352d'); gr.addColorStop(1, '#141c16');
+      g.fillStyle = gr; g.fillRect(x - rx, y - ry * 2, rx * 2, ry * 4);
+      if (RT.water) { g.globalAlpha = 0.22; g.globalCompositeOperation = 'overlay'; g.fillStyle = realPat(g, RT.water, cs * 2.2); g.fillRect(x - rx, y - ry * 2, rx * 2, ry * 4); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
+      g.fillStyle = 'rgba(70,90,40,0.55)'; for (let j = 0; j < 10; j++) { g.beginPath(); g.arc(x + (r() - 0.5) * rx * 1.6, y + (r() - 0.5) * ry * 1.6, 1 + r() * 2.2, 0, Math.PI * 2); g.fill(); }
+      g.restore();
+      g.strokeStyle = 'rgba(220,235,230,0.25)'; g.lineWidth = 1; g.beginPath(); g.ellipse(x, y, rx * 0.97, ry * 0.95, a, 3.6, 5.2); g.stroke();
+    }
+    if (TH.puddles && !RT) for (let k = 0; k < 7; k++) {
       const x = r() * W, y = r() * H, rx = cs * (0.5 + r() * 0.7), ry = rx * (0.5 + r() * 0.3);
       const gr = g.createRadialGradient(x - rx * 0.3, y - ry * 0.3, 1, x, y, rx); gr.addColorStop(0, '#5f7f74'); gr.addColorStop(0.7, '#2c4a42'); gr.addColorStop(1, 'rgba(30,45,30,0.9)');
       g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rx, ry, r() * 3, 0, Math.PI * 2); g.fill();
@@ -497,31 +573,53 @@ export class TowerDefense {
       g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x, y, rx * 0.92, ry * 0.9, a, 0.4, 2.2); g.stroke();
     }
     // champignons de la forêt
-    if (TH.mushrooms) for (let k = 0; k < 18; k++) {
+    if (TH.mushrooms && !RT) for (let k = 0; k < 18; k++) {
       const x = r() * W, y = r() * H, rr = 2 + r() * 2.5;
       g.fillStyle = '#c0392b'; g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fill();
       g.fillStyle = '#fff'; g.beginPath(); g.arc(x - rr * 0.3, y - rr * 0.3, rr * 0.25, 0, Math.PI * 2); g.arc(x + rr * 0.35, y + rr * 0.1, rr * 0.2, 0, Math.PI * 2); g.fill();
     }
+    // coulées de lave en fusion (croûte sombre sur les bords)
+    if (TH.lava && RT) { this.lavaPools = []; for (let k = 0; k < 4; k++) {
+      const x = r() * W, y = r() * H, rx = cs * (0.45 + r() * 0.5), ry = rx * (0.55 + r() * 0.35), a = r() * 3;
+      if (onRoad(x, y) || this.decor.has(`${Math.floor(x / cs)},${Math.floor(y / cs)}`)) continue;
+      this.lavaPools.push({ x: x / cs, y: y / cs, r: rx / cs });
+      const lobes = Array.from({ length: 5 }, () => [(r() - 0.5) * rx * 0.9, (r() - 0.5) * ry * 0.9, 0.45 + r() * 0.35]);
+      const blob = (k) => { g.beginPath(); for (const [ox, oy, f] of lobes) { g.moveTo(x + ox + rx * f * k, y + oy); g.ellipse(x + ox, y + oy, rx * f * k, ry * f * k, a, 0, Math.PI * 2); } };
+      g.save(); g.shadowColor = '#ff5a00'; g.shadowBlur = cs * 0.5; g.fillStyle = '#1e0a04'; blob(1.25); g.fill(); g.restore();
+      const gr = g.createRadialGradient(x, y, 0, x, y, rx); gr.addColorStop(0, '#fff1a0'); gr.addColorStop(0.3, '#ffae1a'); gr.addColorStop(0.75, '#e0400a'); gr.addColorStop(1, '#6a1604');
+      g.fillStyle = gr; blob(1); g.fill();
+      g.save(); blob(1); g.clip(); g.fillStyle = 'rgba(35,12,6,0.8)'; for (let j = 0; j < 14; j++) { const aa = r() * 6.28, rr = 0.3 + r() * 0.9; g.beginPath(); g.ellipse(x + Math.cos(aa) * rx * rr, y + Math.sin(aa) * ry * rr, rx * (0.06 + r() * 0.12), ry * (0.05 + r() * 0.1), r() * 3, 0, Math.PI * 2); g.fill(); } g.restore();
+    } }
     // fissures de lave
-    if (TH.lava) for (let k = 0; k < 14; k++) {
+    if (TH.lava && !RT) for (let k = 0; k < 14; k++) {
       let x = r() * W, y = r() * H; g.save(); g.shadowColor = '#ff6a00'; g.shadowBlur = 10; g.strokeStyle = k % 3 ? '#ff7a1a' : '#ffcf4a'; g.lineWidth = 1.4 + r() * 1.6; g.lineCap = 'round';
       g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 5; j++) { x += (r() - 0.5) * cs * 0.9; y += (r() - 0.5) * cs * 0.9; g.lineTo(x, y); } g.stroke(); g.restore();
     }
     // chemin : ombre des bords, puis terre caillouteuse (photo) découpée sur le tracé
     g.lineCap = 'round'; g.lineJoin = 'round';
-    g.save(); g.shadowColor = 'rgba(20,12,4,0.7)'; g.shadowBlur = cs * 0.35; g.strokeStyle = 'rgba(60,42,22,0.85)'; g.lineWidth = cs * 0.9; strokeRoutes(g); g.restore();
+    if (RT) { g.save(); g.filter = `blur(${cs * 0.12}px)`; g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = cs * 0.95; strokeRoutes(g); g.restore(); }
+    else { g.save(); g.shadowColor = 'rgba(20,12,4,0.7)'; g.shadowBlur = cs * 0.35; g.strokeStyle = 'rgba(60,42,22,0.85)'; g.lineWidth = cs * 0.9; strokeRoutes(g); g.restore(); }
     const m = document.createElement('canvas'); m.width = c.width; m.height = c.height;
     const mg = m.getContext('2d'); mg.scale(d, d); mg.translate(10, 10); mg.lineCap = 'round'; mg.lineJoin = 'round';
-    mg.strokeStyle = '#000'; mg.lineWidth = cs * 0.8; strokeRoutes(mg);
+    if (RT) mg.filter = `blur(${Math.max(1, cs * 0.07)}px)`;
+    mg.strokeStyle = '#000'; mg.lineWidth = cs * (RT ? 0.86 : 0.8); strokeRoutes(mg); mg.filter = 'none';
     mg.globalCompositeOperation = 'source-in';
+    if (RT) {
+      mg.fillStyle = realPat(mg, RT.path, cs * RD.ptile); mg.fillRect(-10, -10, W + 20, H + 20);
+      if (RD.ptint) { mg.globalCompositeOperation = 'source-atop'; mg.fillStyle = RD.ptint; mg.fillRect(-10, -10, W + 20, H + 20); }
+    }
+    else {
     mg.fillStyle = pat(mg, 'path', cs * 2.6) || '#c9a46a'; mg.fillRect(-10, -10, W + 20, H + 20);
     mg.fillStyle = TH.path || 'rgba(225,190,140,0.38)'; mg.fillRect(-10, -10, W + 20, H + 20);
+    }
     mg.globalCompositeOperation = 'source-over';
+    if (!RT) {
     mg.strokeStyle = 'rgba(255,240,210,0.10)'; mg.lineWidth = cs * 0.4; strokeRoutes(mg);
     mg.strokeStyle = 'rgba(70,50,25,0.22)'; mg.lineWidth = cs * 0.05;
     mg.setLineDash([cs * 0.4, cs * 0.25]);
     for (const off of [-0.18, 0.18]) { mg.save(); mg.translate(off * cs, off * cs * 0.3); strokeRoutes(mg); mg.restore(); }
     mg.setLineDash([]);
+    }
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(m, 0, 0); g.restore();
     // rails de wagonnets dans la mine
     if (TH.rails) {
@@ -534,7 +632,7 @@ export class TowerDefense {
       g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 2 * d; g.drawImage(rc, 0, 0); g.restore();
     }
     // touffes d'herbe au bord du chemin
-    if (TH.tufts) for (let k = 0; k < 340; k++) {
+    if (TH.tufts && !RT) for (let k = 0; k < 340; k++) {
       const route = this.routes[k % this.routes.length], i = Math.floor(r() * (route.length - 1)), a = route[i], b = route[i + 1], t = r();
       const side = r() < 0.5 ? -1 : 1, nx = -(b.y - a.y), ny = b.x - a.x, nl = Math.hypot(nx, ny) || 1;
       const x = (a.x + (b.x - a.x) * t) * cs + (nx / nl) * side * cs * (0.38 + r() * 0.1), y = (a.y + (b.y - a.y) * t) * cs + (ny / nl) * side * cs * (0.38 + r() * 0.1);
@@ -544,7 +642,12 @@ export class TowerDefense {
     // décor : arbres vus du dessus et rochers
     for (const [k, kind] of this.decor) {
       const [x, y] = k.split(',').map(Number), cx = (x + 0.5) * cs, cy = (y + 0.5) * cs;
-      if (kind === 'tree' && TH.tree !== 'leafy' && TH.tree !== 'willow') {
+      if (RT) {
+        const list = kind === 'tree' ? RD.tree : RD.rock, n = list[Math.floor(r() * list.length)];
+        const big = kind === 'tree' && !n.includes('rock') && !n.includes('log');
+        if (!big && kind === 'tree' && n.includes('rock')) { sprite(n, cx, cy, cs * (1.0 + r() * 0.2), (r() - 0.5) * 0.8); continue; }
+        sprite(n, cx + (r() - 0.5) * cs * 0.15, cy + (r() - 0.5) * cs * 0.15, cs * (big ? 1.25 + r() * 0.3 : n.includes('log') ? 1.05 : 0.92 + r() * 0.15), big ? 0 : (r() - 0.5) * (n.includes('log') ? 3 : 0.6), big ? 0.22 : 0.14);
+      } else if (kind === 'tree' && TH.tree !== 'leafy' && TH.tree !== 'willow') {
         this._themedTree(g, TH.tree, cx, cy, cs, r);
       } else if (kind === 'tree') {
         g.save(); g.filter = `blur(${Math.max(2, cs * 0.08)}px)`; g.fillStyle = 'rgba(0,0,0,0.42)';
@@ -584,6 +687,7 @@ export class TowerDefense {
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.roundRect(kx - s * 0.15, ky + s * 0.05, s * 0.3, s * 0.4, [s * 0.15, s * 0.15, 0, 0]); g.fill();
     g.fillStyle = '#5a4030'; g.fillRect(kx - 1, ky - s * 0.75, 2, s * 0.32);
     g.fillStyle = '#c0392b'; g.beginPath(); g.moveTo(kx + 1, ky - s * 0.75); g.lineTo(kx + s * 0.28, ky - s * 0.69); g.lineTo(kx + 1, ky - s * 0.62); g.fill();
+    if (RT) { g.fillStyle = RD.grade; g.fillRect(-4, -4, W + 8, H + 8); }
     if (TH.mist) for (let k = 0; k < 8; k++) { const x = r() * W, y = r() * H, rr = cs * (1.5 + r() * 2); const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, 'rgba(200,190,255,0.16)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
     // lumière chaude d'en haut à gauche et vignettage
     const sun = g.createLinearGradient(0, 0, W, H); sun.addColorStop(0, 'rgba(255,230,170,0.12)'); sun.addColorStop(1, 'rgba(0,0,30,0.12)');
@@ -979,6 +1083,62 @@ export class TowerDefense {
       } else if (f.kind === 'coin') { g.globalAlpha = 1 - k; g.fillStyle = '#ffd34d'; g.font = `900 ${cs * 0.32}px system-ui`; g.textAlign = 'center'; if (f.v < 0) g.fillStyle = '#ff6b6b'; g.fillText(f.v < 0 ? `${f.v}` : `+${f.v}`, this.ox + f.x * cs, this.oy + (f.y - k * 0.8) * cs); }
       g.globalAlpha = 1;
     }
+    this._weather(g, cs);
+  }
+
+  // météo animée du monde réaliste : vent de sable, neige, brume et lucioles, braises, brouillard maudit
+  _weather(g, cs) {
+    const RD = (THEMES[this.lv.theme] || {}).real && REAL[this.lv.theme]; if (!RD) return;
+    const now = performance.now() / 1000, dt = Math.min(0.05, now - (this._wt || now)); this._wt = now;
+    const W = COLS, H = ROWS, kind = RD.weather;
+    if (!this.wx) {
+      const n = { snow: 110, sand: 70, fog: 18, embers: 60, mist: 10 }[kind] || 0;
+      this.wx = Array.from({ length: n }, (_, i) => ({ x: Math.random() * W, y: Math.random() * H, z: Math.random(), p: Math.random() * 6.28, i }));
+      // nappe de brouillard pré-calculée
+      const c = document.createElement('canvas'); c.width = c.height = 128; const cg = c.getContext('2d');
+      const gr = cg.createRadialGradient(64, 64, 0, 64, 64, 64); const pc = kind === 'mist' ? '170,140,255' : '215,228,205'; gr.addColorStop(0, `rgba(${pc},1)`); gr.addColorStop(1, `rgba(${pc},0)`); cg.fillStyle = gr; cg.fillRect(0, 0, 128, 128);
+      this._puffImg = c;
+    }
+    const X = (x) => this.ox + x * cs, Y = (y) => this.oy + y * cs, run = !this.paused;
+    g.save(); g.beginPath(); g.rect(this.ox - 4, this.oy - 4, W * cs + 8, H * cs + 8); g.clip();
+    for (const q of this.wx) {
+      if (kind === 'snow') {
+        if (run) { q.y += dt * (0.5 + q.z * 0.9); q.x += dt * (0.25 + Math.sin(now * 0.8 + q.p) * 0.35); }
+        if (q.y > H) { q.y = -0.2; q.x = Math.random() * W; } if (q.x > W) q.x -= W;
+        g.fillStyle = `rgba(255,255,255,${0.55 + q.z * 0.4})`; g.beginPath(); g.arc(X(q.x), Y(q.y), 0.8 + q.z * 2, 0, Math.PI * 2); g.fill();
+      } else if (kind === 'sand') {
+        const gust = 0.6 + 0.4 * Math.sin(now * 0.5);
+        if (run) { q.x += dt * (2.5 + q.z * 3.5) * gust; q.y += dt * Math.sin(now * 2 + q.p) * 0.25; }
+        if (q.x > W) { q.x = -0.5; q.y = Math.random() * H; }
+        g.fillStyle = `rgba(225,190,135,${0.25 + q.z * 0.35})`; g.beginPath(); g.ellipse(X(q.x), Y(q.y), 1.2 + q.z * 4 * gust, 0.6 + q.z * 0.8, -0.05, 0, Math.PI * 2); g.fill();
+      } else if (kind === 'fog' || kind === 'mist') {
+        const big = q.i < (kind === 'fog' ? 7 : 10);
+        if (big) {
+          if (run) q.x += dt * (0.12 + q.z * 0.15); if (q.x > W + 2) q.x = -2;
+          const R = cs * (2 + q.z * 2); g.globalAlpha = (kind === 'fog' ? 0.07 : 0.10) + 0.03 * Math.sin(now * 0.4 + q.p);
+          g.filter = 'none'; g.drawImage(this._puffImg, X(q.x) - R, Y(q.y) - R * 0.6, R * 2, R * 1.2);
+          g.globalAlpha = 1;
+        } else {
+          // lucioles
+          if (run) { q.x += dt * Math.cos(now * 0.7 + q.p) * 0.3; q.y += dt * Math.sin(now * 0.9 + q.p * 2) * 0.3; }
+          const a = Math.max(0, Math.sin(now * 2.2 + q.p * 3)); if (a < 0.05) continue;
+          g.save(); g.shadowColor = '#d8ff6a'; g.shadowBlur = 10; g.fillStyle = `rgba(230,255,140,${a})`; g.beginPath(); g.arc(X(q.x), Y(q.y), 1.8, 0, Math.PI * 2); g.fill(); g.restore();
+        }
+      } else if (kind === 'embers') {
+        if (run) { q.y -= dt * (0.4 + q.z * 0.8); q.x += dt * Math.sin(now * 1.5 + q.p) * 0.3; q.p += dt; }
+        if (q.y < -0.3) { const pool = this.lavaPools?.length && Math.random() < 0.6 ? this.lavaPools[Math.floor(Math.random() * this.lavaPools.length)] : null; q.y = pool ? pool.y : H + 0.2; q.x = pool ? pool.x + (Math.random() - 0.5) * pool.r : Math.random() * W; }
+        const a = 0.5 + 0.5 * Math.sin(now * 9 + q.p * 5);
+        g.fillStyle = q.i % 4 ? `rgba(255,${120 + Math.floor(q.z * 100)},30,${0.5 + a * 0.5})` : `rgba(90,85,80,0.6)`; g.beginPath(); g.arc(X(q.x), Y(q.y), 0.8 + q.z * 1.6, 0, Math.PI * 2); g.fill();
+      }
+    }
+    // lueur pulsée des coulées de lave
+    if (kind === 'embers' && this.lavaPools) for (const L of this.lavaPools) {
+      const R = L.r * cs * (1.6 + 0.25 * Math.sin(now * 2 + L.x)), x = X(L.x), y = Y(L.y);
+      const gr = g.createRadialGradient(x, y, 0, x, y, R); gr.addColorStop(0, 'rgba(255,140,30,0.30)'); gr.addColorStop(1, 'rgba(255,60,0,0)'); g.fillStyle = gr; g.fillRect(x - R, y - R, R * 2, R * 2);
+    }
+    // voile atmosphérique : chaleur du désert, froid bleuté de la neige
+    if (kind === 'sand') { g.fillStyle = `rgba(255,200,120,${0.05 + 0.03 * Math.sin(now * 0.5)})`; g.fillRect(this.ox, this.oy, W * cs, H * cs); }
+    g.restore();
   }
 }
 
