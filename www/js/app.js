@@ -25,6 +25,8 @@ import { showTutorial } from './tutorial.js';
 import { mountEnglish } from './english/ui.js';
 import { mountKeyForm } from './english/coach.js';
 import { playEnglishIntro } from './english/intro.js';
+import { mountPiano } from './piano/ui.js';
+import { playPianoIntro } from './piano/intro.js';
 import { playSong, setMusicOn, isMusicOn } from './music.js';
 import { fx, setPrefs, unlockAudio, audio } from './fx.js';
 
@@ -34,6 +36,11 @@ const starsHtml = (n, total = 3) => Array.from({ length: total }, (_, i) => `<i 
 
 // ---------- Illustrations des cartes ----------
 const ART = {
+  piano: `<svg viewBox="0 0 220 120"><defs><linearGradient id="pk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ddd6c8"/></linearGradient></defs>
+    <path d="M20 34 L20 14 Q20 6 30 6 L120 6 Q150 6 160 22 Q172 40 200 44 L200 60 L20 60 Z" fill="#0d0d10"/><path d="M28 14 L118 14 Q140 14 150 26 Q160 40 190 46 L190 52 L28 52 Z" fill="#c9a14a" opacity=".85"/>
+    ${Array.from({ length: 16 }, (_, i) => `<rect x="${20 + i * 11}" y="62" width="10.4" height="46" rx="2" fill="url(#pk)" class="${i % 5 === 2 ? 'bob' : ''}"/>`).join('')}
+    ${[0, 1, 3, 4, 5, 7, 8, 10, 11, 12, 14].map((i) => `<rect x="${27 + i * 11}" y="62" width="7" height="28" rx="1.5" fill="#111"/>`).join('')}
+    <text x="178" y="34" font-size="26" fill="#ffd34d" class="bob">♪</text><text x="150" y="20" font-size="18" fill="#ffd34d">♫</text></svg>`,
   island: `<svg viewBox="0 0 120 120"><rect width="120" height="120" fill="#0b3a66"/>${[[60,38,'#3f8f3a','🌲'],[40,72,'#e8c552','🌾'],[80,72,'#9b9488','🪨'],[60,96,'#3fb6c9','🐟']].map(([x,y,c,e])=>`<polygon points="${[0,1,2,3,4,5].map(i=>{const a=Math.PI/180*(60*i-30);return `${x+Math.cos(a)*21},${y+Math.sin(a)*21}`}).join(' ')}" fill="${c}" stroke="#e9d39a" stroke-width="3"/><text x="${x}" y="${y+6}" text-anchor="middle" font-size="16">${e}</text>`).join('')}<g class="bob"><path d="M54 52 L54 44 L60 38 L66 44 L66 52 Z" fill="#ffd34d" stroke="#111" stroke-width="1.5"/></g></svg>`,
   rami: `<svg viewBox="0 0 120 120">${[['7','♥',-24],['7','♠',-8],['7','♦',8],['🃏','',24]].map(([r,s,a],i)=>`<g transform="rotate(${a} 60 100)"><rect x="44" y="26" width="32" height="46" rx="4" fill="#fff" stroke="#222" stroke-width="1.5"/><text x="60" y="${s?52:56}" text-anchor="middle" font-size="${s?15:18}" font-weight="900" fill="${s==='♠'?'#111':'#c1121f'}">${r}</text><text x="60" y="66" text-anchor="middle" font-size="11" fill="${s==='♠'?'#111':'#c1121f'}">${s}</text></g>`).join('')}<g class="bob"><rect x="30" y="84" width="60" height="22" rx="11" fill="#ffd34d"/><text x="60" y="99" text-anchor="middle" font-size="11" font-weight="900" fill="#3a2600">CONTRAT</text></g></svg>`,
   golfcards: `<svg viewBox="0 0 120 120">${[0,1,2,3].map(c=>[0,1].map(r=>`<rect x="${14+c*24}" y="${30+r*34}" width="20" height="30" rx="3" fill="${(c+r)%3? '#5b2a86':'#fff'}" stroke="#222" stroke-width="1.5"/>${(c+r)%3? `<text x="${24+c*24}" y="${49+r*34}" text-anchor="middle" font-size="12" fill="#ffd34d">♛</text>` : `<text x="${24+c*24}" y="${50+r*34}" text-anchor="middle" font-size="13" font-weight="900" fill="#c1121f">${['7','R','2','A'][c]}</text>`}`).join('')).join('')}<g class="bob"><rect x="44" y="4" width="26" height="22" rx="4" fill="#ffd34d"/><text x="57" y="20" text-anchor="middle" font-size="12" font-weight="900" fill="#3a2600">-2</text></g></svg>`,
@@ -99,6 +106,7 @@ const GAMES = [
   { id: 'golfcards', name: 'Cartes Cachées', tag: 'Le moins de points gagne (Golf)', cls: 'g-golfcards', badge: 'NOUVEAU' },
   { id: 'tower', name: 'Défense du Royaume', tag: '30 niveaux · 6 mondes · 8 armes', cls: 'g-tower', badge: 'NOUVEAU' },
   { id: 'stratego', name: 'Guerre Éclair', tag: '3D · 48 figurines · 4 niveaux d\'ordi · en ligne', cls: 'g-stratego', badge: 'NOUVEAU' },
+  { id: 'piano', name: 'Piano Royal', tag: 'Joue librement ou apprends Mozart, Beethoven… · 6 sons', cls: 'g-piano wide', badge: 'NOUVEAU' },
   { id: 'english', name: "The King's English", tag: 'Anglais avancé : écoute, lecture, écriture, TOEIC', cls: 'g-english wide', badge: 'NOUVEAU' },
   { id: 'math', name: 'Calcul mental', tag: 'Additions, soustractions, tables', cls: 'g-math', badge: 'NOUVEAU' },
   { id: 'dictee', name: 'Dictée', tag: 'Écoute le mot et écris-le', cls: 'g-dictee', badge: 'NOUVEAU' },
@@ -130,7 +138,7 @@ function songFor(id) {
   if (id === 'scr-arena' && curArena === 'tower') return ['tower', 'td_terres', 'td_foret', 'td_cite', 'td_pirates', 'td_mines'][TD_LEVELS[arenaOpts?.level]?.world || 0];
   if (id === 'scr-arena') return curArena === 'chess' ? 'chess' : (curArena === 'golfcards' || curArena === 'rami') ? 'billard' : curArena === 'island' ? 'golf' : curArena;
   if (id === 'scr-tarot') return 'billard';
-  if (id === 'scr-english') return null;
+  if (id === 'scr-english' || id === 'scr-piano') return null;
   if (id === 'scr-quiz') return quizKind === 'dictee' ? null : 'golf';
   return 'menu';
 }
@@ -178,6 +186,7 @@ function back() {
   if (cur === 'scr-game' || cur === 'scr-arena') { pause(); return true; }
   if (cur === 'scr-quiz') { quiz?.stop(); quiz = null; active = null; }
   if (cur === 'scr-english' && english?.back()) return true;
+  if (cur === 'scr-piano') { if (piano?.back()) return true; piano?.stop(); }
   if (stack.length <= 1) return false;
   stack.pop();
   show(stack[stack.length - 1], false);
@@ -425,6 +434,7 @@ $('gameGrid').onclick = (e) => {
   else if (id === 'tower') { show('scr-tower'); let seen = false; try { seen = sessionStorage.getItem('kga.towerIntro') === '1'; sessionStorage.setItem('kga.towerIntro', '1'); } catch (e) {} if (!seen) playTowerIntro(); }
   else if (id === 'dictee') show('scr-dictee');
   else if (id === 'english') { show('scr-english'); openEnglish(); }
+  else if (id === 'piano') { show('scr-piano'); openPiano(); }
   else if (id === 'stratego') { try { sessionStorage.setItem('kga.noIntro', '1'); } catch (e) {} location.href = `eclair/index.html?from=arena&name=${encodeURIComponent(prof().name)}`; }
   else {
     curArena = id; show('scr-mode');
@@ -622,6 +632,19 @@ function openEnglish() {
     root: $('enBody'), title: $('enTitle'), fx, name: prof().name,
     getData: () => prof().english, saveData: (d) => store.updateProfile(prof().id, { english: d }),
     openSettings: () => { fx.tap(); show('scr-settings'); setTimeout(() => $('setAiKey').scrollIntoView({ behavior: 'smooth', block: 'center' }), 250); },
+  });
+}
+
+// ---------- Piano ----------
+let piano = null;
+function openPiano() {
+  let seen = false; try { seen = sessionStorage.getItem('kga.pianoIntro') === '1'; sessionStorage.setItem('kga.pianoIntro', '1'); } catch (e) {}
+  if (!seen) playPianoIntro();
+  piano?.stop();
+  piano = mountPiano({
+    root: $('pnBody'), title: $('pnTitle'), fx,
+    getData: () => prof().piano, saveData: (d) => store.updateProfile(prof().id, { piano: d }),
+    playIntro: () => playPianoIntro(),
   });
 }
 
