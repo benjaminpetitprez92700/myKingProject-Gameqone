@@ -27,6 +27,8 @@ import { mountKeyForm } from './english/coach.js';
 import { playEnglishIntro } from './english/intro.js';
 import { mountPiano } from './piano/ui.js';
 import { playPianoIntro } from './piano/intro.js';
+import { mountFoot } from './foot/game.js';
+import { playFootIntro } from './foot/intro.js';
 import { playSong, setMusicOn, isMusicOn } from './music.js';
 import { fx, setPrefs, unlockAudio, audio } from './fx.js';
 
@@ -36,6 +38,14 @@ const starsHtml = (n, total = 3) => Array.from({ length: total }, (_, i) => `<i 
 
 // ---------- Illustrations des cartes ----------
 const ART = {
+  foot: `<svg viewBox="0 0 220 120"><defs><linearGradient id="fpg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8a35"/><stop offset="1" stop-color="#1c5a22"/></linearGradient></defs>
+    <path d="M40 20 L180 20 L210 110 L10 110 Z" fill="url(#fpg)" stroke="#6a3d1c" stroke-width="5"/>
+    <path d="M25 65 L195 65" stroke="#fff" stroke-width="2" opacity=".85"/><ellipse cx="110" cy="65" rx="26" ry="10" fill="none" stroke="#fff" stroke-width="2" opacity=".85"/>
+    <rect x="88" y="12" width="44" height="12" fill="none" stroke="#fff" stroke-width="2.5"/>
+    <g class="bob"><circle cx="118" cy="52" r="7" fill="#fff" stroke="#111" stroke-width="1.5"/><path d="M115 49 l3 -2 l3 2 l-1 3 h-4z" fill="#111"/></g>
+    <g><ellipse cx="80" cy="92" rx="13" ry="5" fill="#c8102e"/><rect x="74" y="66" width="12" height="20" rx="4" fill="#1d3b9a"/><circle cx="80" cy="61" r="6" fill="#f2c9a5"/></g>
+    <g><ellipse cx="148" cy="44" rx="10" ry="4" fill="#fff"/><rect x="143" y="24" width="10" height="16" rx="3" fill="#f7d417"/><circle cx="148" cy="20" r="5" fill="#c68863"/></g>
+  </svg>`,
   piano: `<svg viewBox="0 0 220 120"><defs><linearGradient id="pk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ddd6c8"/></linearGradient></defs>
     <path d="M20 34 L20 14 Q20 6 30 6 L120 6 Q150 6 160 22 Q172 40 200 44 L200 60 L20 60 Z" fill="#0d0d10"/><path d="M28 14 L118 14 Q140 14 150 26 Q160 40 190 46 L190 52 L28 52 Z" fill="#c9a14a" opacity=".85"/>
     ${Array.from({ length: 16 }, (_, i) => `<rect x="${20 + i * 11}" y="62" width="10.4" height="46" rx="2" fill="url(#pk)" class="${i % 5 === 2 ? 'bob' : ''}"/>`).join('')}
@@ -106,6 +116,7 @@ const GAMES = [
   { id: 'golfcards', name: 'Cartes Cachées', tag: 'Le moins de points gagne (Golf)', cls: 'g-golfcards', badge: 'NOUVEAU' },
   { id: 'tower', name: 'Défense du Royaume', tag: '30 niveaux · 6 mondes · 8 armes', cls: 'g-tower', badge: 'NOUVEAU' },
   { id: 'stratego', name: 'Guerre Éclair', tag: '3D · 48 figurines · 4 niveaux d\'ordi · en ligne', cls: 'g-stratego', badge: 'NOUVEAU' },
+  { id: 'foot', name: 'Foot Royal', tag: 'Baby-foot 3D : tire tes figurines, marque, fais chanter le stade !', cls: 'g-foot wide', badge: 'NOUVEAU' },
   { id: 'piano', name: 'Piano Royal', tag: 'Joue librement ou apprends Mozart, Beethoven… · 6 sons', cls: 'g-piano wide', badge: 'NOUVEAU' },
   { id: 'english', name: "The King's English", tag: 'Anglais avancé : écoute, lecture, écriture, TOEIC', cls: 'g-english wide', badge: 'NOUVEAU' },
   { id: 'math', name: 'Calcul mental', tag: 'Additions, soustractions, tables', cls: 'g-math', badge: 'NOUVEAU' },
@@ -138,7 +149,7 @@ function songFor(id) {
   if (id === 'scr-arena' && curArena === 'tower') return ['tower', 'td_terres', 'td_foret', 'td_cite', 'td_pirates', 'td_mines'][TD_LEVELS[arenaOpts?.level]?.world || 0];
   if (id === 'scr-arena') return curArena === 'chess' ? 'chess' : (curArena === 'golfcards' || curArena === 'rami') ? 'billard' : curArena === 'island' ? 'golf' : curArena;
   if (id === 'scr-tarot') return 'billard';
-  if (id === 'scr-english' || id === 'scr-piano') return null;
+  if (id === 'scr-english' || id === 'scr-piano' || id === 'scr-foot') return null;
   if (id === 'scr-quiz') return quizKind === 'dictee' ? null : 'golf';
   return 'menu';
 }
@@ -187,6 +198,7 @@ function back() {
   if (cur === 'scr-quiz') { quiz?.stop(); quiz = null; active = null; }
   if (cur === 'scr-english' && english?.back()) return true;
   if (cur === 'scr-piano') { if (piano?.back()) return true; piano?.stop(); }
+  if (cur === 'scr-foot') { if (foot?.back()) return true; foot?.stop(); }
   if (stack.length <= 1) return false;
   stack.pop();
   show(stack[stack.length - 1], false);
@@ -435,6 +447,7 @@ $('gameGrid').onclick = (e) => {
   else if (id === 'dictee') show('scr-dictee');
   else if (id === 'english') { show('scr-english'); openEnglish(); }
   else if (id === 'piano') { show('scr-piano'); openPiano(); }
+  else if (id === 'foot') { show('scr-foot'); openFoot(); }
   else if (id === 'stratego') { try { sessionStorage.setItem('kga.noIntro', '1'); } catch (e) {} location.href = `eclair/index.html?from=arena&name=${encodeURIComponent(prof().name)}`; }
   else {
     curArena = id; show('scr-mode');
@@ -632,6 +645,19 @@ function openEnglish() {
     root: $('enBody'), title: $('enTitle'), fx, name: prof().name,
     getData: () => prof().english, saveData: (d) => store.updateProfile(prof().id, { english: d }),
     openSettings: () => { fx.tap(); show('scr-settings'); setTimeout(() => $('setAiKey').scrollIntoView({ behavior: 'smooth', block: 'center' }), 250); },
+  });
+}
+
+// ---------- Foot Royal ----------
+let foot = null;
+function openFoot() {
+  let seen = false; try { seen = sessionStorage.getItem('kga.footIntro') === '1'; sessionStorage.setItem('kga.footIntro', '1'); } catch (e) {}
+  if (!seen) playFootIntro();
+  foot?.stop();
+  foot = mountFoot({
+    root: $('ftBody'), fx,
+    getData: () => prof().foot, saveData: (d) => store.updateProfile(prof().id, { foot: d }),
+    playIntro: () => playFootIntro(),
   });
 }
 

@@ -1140,3 +1140,65 @@ h1, h2 { margin: 0; }
 .pts-chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px; }
 .pts-chips button { border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: var(--text); border-radius: 10px; padding: 10px 0; font: inherit; font-weight: 800; font-size: 1rem; cursor: pointer; }
 .pts-chips button.sel { background: var(--accent); color: #1a1206; border-color: transparent; }
+
+/* ---------- Foot Royal ---------- */
+.g-foot { background: radial-gradient(120% 90% at 50% 120%, #2f8a35 0%, #14451a 45%, #06140a 100%); }
+.ft-root { padding: 12px 14px 40px; overflow-y: auto; }
+.ft-hero { display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: 18px; background: radial-gradient(100% 140% at 0% 0%, #2f8a35, #0c2a12 60%, #05100a); box-shadow: 0 8px 24px rgba(0,0,0,.35); margin-bottom: 6px; }
+.ft-hero h3 { margin: 0; font-size: 1.5rem; color: #fff; }
+.ft-hero p { margin: 4px 0 8px; color: #cfe8cf; font-size: .9rem; }
+.ft-ball { font-size: 3rem; animation: ftSpin 3s linear infinite; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
+@keyframes ftSpin { to { transform: rotate(360deg); } }
+.ft-stats { display: flex; flex-wrap: wrap; gap: 6px; }
+.ft-stats span { background: rgba(0,0,0,.3); border-radius: 999px; padding: 3px 9px; font-size: .8rem; font-weight: 700; color: #fff; }
+.ft-root h4 { margin: 16px 0 6px; font-size: .95rem; }
+.ft-root h4 small { color: var(--muted); font-weight: 600; }
+.ft-seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.ft-seg button { flex: 1 1 0; min-width: 60px; padding: 11px 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: var(--text); font: inherit; font-weight: 800; cursor: pointer; }
+.ft-seg button.on, .ft-teams button.on { background: var(--accent); color: #1a1206; border-color: transparent; }
+.ft-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.ft-teams button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: var(--text); font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.ft-teams button img { width: 42px; height: 28px; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.ft-teams button:disabled { opacity: .3; }
+.ft-go { width: 100%; margin-top: 20px; font-size: 1.2rem; padding: 16px; }
+.ft-how { margin-top: 18px; background: rgba(255,255,255,.04); border-radius: 14px; padding: 10px 14px; font-size: .88rem; line-height: 1.45; }
+.ft-how p { margin: 6px 0; }
+.ft-intro { width: 100%; margin-top: 12px; }
+.ft-match { position: fixed; inset: 0; z-index: 80; background: #05070f; opacity: 0; transition: opacity .3s; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ft-match.show { opacity: 1; }
+.ft-match canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.ft-top { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 8px; right: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
+.ft-ic { pointer-events: auto; width: 44px; height: 44px; border-radius: 14px; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 1.2rem; backdrop-filter: blur(6px); }
+.ft-sb { display: flex; align-items: center; gap: 7px; background: linear-gradient(180deg, rgba(20,24,40,.92), rgba(5,7,15,.92)); border: 1px solid rgba(255,255,255,.15); border-radius: 14px; padding: 6px 12px; color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+.ft-sb img { width: 30px; height: 20px; border-radius: 3px; }
+.ft-sb b { font-size: .85rem; letter-spacing: 1px; }
+.ft-sb em { font-style: normal; font-weight: 900; font-size: 1.5rem; min-width: 18px; text-align: center; }
+.ft-sb i { font-style: normal; opacity: .6; }
+.ft-com { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 64px); left: 50%; transform: translate(-50%, -10px); background: rgba(0,0,0,.72); color: #ffe066; font-weight: 900; padding: 8px 16px; border-radius: 999px; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; white-space: nowrap; font-size: 1rem; }
+.ft-com.show { opacity: 1; transform: translate(-50%, 0); }
+.ft-bottom { position: absolute; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.ft-turn { --tc: #1d3b9a; background: rgba(0,0,0,.72); border-left: 5px solid var(--tc); color: #fff; font-weight: 800; padding: 9px 14px; border-radius: 12px; font-size: .92rem; text-align: center; opacity: 0; transition: opacity .25s; max-width: 100%; }
+.ft-turn.show { opacity: 1; }
+.ft-super { pointer-events: auto; display: none; border: 0; border-radius: 999px; padding: 10px 18px; font: inherit; font-weight: 900; color: #fff; background: linear-gradient(180deg, #ff9a3a, #d9480f); box-shadow: 0 4px 14px rgba(255,100,20,.45); }
+.ft-super.show { display: block; }
+.ft-super.on { background: linear-gradient(180deg, #fff066, #ff6a1a); color: #3a1000; animation: ftPulse .6s ease-in-out infinite alternate; }
+@keyframes ftPulse { to { transform: scale(1.08); box-shadow: 0 0 24px rgba(255,140,30,.9); } }
+.ft-goal { --gc: #1d3b9a; --gc2: #fff; position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; opacity: 0; }
+.ft-goal.show { animation: ftGoal 3.6s ease forwards; }
+.ft-goal h1 { margin: 0; font-size: clamp(3.5rem, 17vw, 8rem); font-weight: 900; font-style: italic; color: #fff; letter-spacing: 2px; -webkit-text-stroke: 3px var(--gc); text-shadow: 0 0 0 var(--gc), 6px 6px 0 var(--gc), 0 0 40px rgba(255,220,100,.8); transform: skew(-8deg); }
+.ft-goal p { margin: 6px 0 0; background: var(--gc); color: var(--gc2); font-weight: 900; padding: 6px 18px; border-radius: 8px; font-size: 1.1rem; box-shadow: 0 4px 16px rgba(0,0,0,.5); }
+@keyframes ftGoal { 0% { opacity: 0; transform: scale(3) rotate(-8deg); } 12% { opacity: 1; transform: scale(.9) rotate(2deg); } 18% { transform: scale(1.06); } 24% { transform: scale(1); } 85% { opacity: 1; transform: scale(1.04); } 100% { opacity: 0; transform: scale(1.4); } }
+.ft-replay { position: absolute; inset: 0; display: none; pointer-events: auto; }
+.ft-replay.show { display: block; }
+.ft-replay span { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 66px); left: 14px; color: #fff; font-weight: 900; letter-spacing: 3px; background: rgba(200,20,30,.85); padding: 5px 12px; border-radius: 6px; animation: ftBlink 1s steps(2) infinite; }
+.ft-replay button { position: absolute; right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); border: 0; border-radius: 12px; padding: 10px 16px; font: inherit; font-weight: 800; background: rgba(0,0,0,.65); color: #fff; }
+.ft-replay::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 120px rgba(0,0,0,.7); pointer-events: none; }
+@keyframes ftBlink { 50% { opacity: .55; } }
+.ft-modal { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); padding: 20px; }
+.ft-modal.show { display: flex; }
+.ft-card { background: var(--card, #1e1a2e); border-radius: 20px; padding: 20px; width: min(360px, 100%); text-align: center; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 20px 50px rgba(0,0,0,.6); }
+.ft-card h2 { margin: 4px 0; }
+.ft-card p { margin: 0 0 6px; color: var(--muted); font-weight: 700; }
+.ft-endf img { width: 96px; height: 64px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.5); animation: ftFlag 1.2s ease-in-out infinite alternate; }
+@keyframes ftFlag { to { transform: rotate(-4deg) scale(1.06); } }
+.fti-title h1 { font-size: clamp(2.8rem, 12vw, 6.5rem); }
