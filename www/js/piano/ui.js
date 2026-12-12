@@ -37,11 +37,12 @@ export function mountPiano({ root, title, fx, getData, saveData, playIntro }) {
         <label>Vitesse</label>${seg('speed', [['0.5', '🐢 50 %'], ['0.75', '🚶 75 %'], ['1', '🏃 100 %']])}
         <label>Noms des notes</label>${seg('names', { true: 'Do Ré Mi', false: 'Masqués' })}
       </div>
-      <div class="pn-songs">${SONGS.map((s) => { const b = bestOf(s.id); return `<div class="pn-song">
+      ${[1, 2, 3].map((lv) => { const list = SONGS.filter((s) => s.level === lv); return `<h4 class="pn-lvlhead l${lv}">${'♪'.repeat(lv)} ${['', 'Facile', 'Moyen', 'Difficile'][lv]} <small>${list.length} morceaux</small></h4>
+      <div class="pn-songs">${list.map((s) => { const b = bestOf(s.id); return `<div class="pn-song">
         <div class="pn-lvl l${s.level}">${'♪'.repeat(s.level)}</div>
-        <div class="pn-info"><b>${s.title}</b><small>${s.by} · ${['', 'facile', 'moyen', 'difficile'][s.level]}</small><span class="pn-stars">${stars(b.stars)}${b.score ? ` <em>${b.score} pts</em>` : ''}</span></div>
+        <div class="pn-info"><b>${s.title}</b><small>${s.by}</small><span class="pn-stars">${stars(b.stars)}${b.score ? ` <em>${b.score} pts</em>` : ''}</span></div>
         <button class="pn-listen" data-listen="${s.id}" aria-label="Écouter">🔊</button>
-        <button class="pn-play" data-song="${s.id}">Jouer</button></div>`; }).join('')}</div>
+        <button class="pn-play" data-song="${s.id}">Jouer</button></div>`; }).join('')}</div>`; }).join('')}
       <button class="btn ghost pn-intro" data-a="intro">🎬 Revoir l'intro</button>
     </div>`;
     root.onclick = (e) => {
