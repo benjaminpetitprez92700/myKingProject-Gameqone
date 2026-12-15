@@ -2,7 +2,7 @@
 // Types : mcq, gap, spot, order, match, listen, dict, diff, pairs, trans, rewrite, write, card,
 // cloze (texte à trous), wordform, sort (classer), stress (accent), fix (corriger), find (repérer), shadow (répéter), retell (résumer),
 // + groupes « read » (texte + questions), « listenset » (audio + questions) et « speed » (lecture chronométrée).
-import { sayOne, sayDialogue, stopSpeech } from './speech.js';
+import { sayOne, sayDialogue, stopSpeech, listen, canListen } from './speech.js';
 import { hasKey } from './ai.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -380,22 +380,19 @@ R.find = (el, ex, done) => {
 
 // shadowing : écouter, répéter à voix haute (reconnaissance vocale si disponible), puis s'évaluer
 R.shadow = (el, ex, done) => {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const SR = canListen();
   el.innerHTML = `<div class="en-hint">🎧 Écoute, puis <b>répète à voix haute</b> en imitant le rythme et l'intonation.${ex.tip ? `<br>💡 ${md(ex.tip)}` : ''}</div>${playBtn()}<div class="en-q en-shadow">${md(ex.say)}</div>
     ${SR ? '<button class="btn ghost en-mic">🎙️ Je répète (micro)</button><div class="en-heard"></div>' : ''}
     <div class="en-hint">Comment ça s'est passé ?</div><div class="en-grade"><button data-g="0" class="bad">😕 Difficile</button><button data-g="1" class="near">🤔 Moyen</button><button data-g="2" class="good">😎 Fluide</button></div>`;
   audio(el, ex);
-  if (SR) el.querySelector('.en-mic').onclick = (e) => {
-    const rec = new SR(); rec.lang = 'en-GB'; rec.interimResults = false; rec.maxAlternatives = 1;
-    const out = el.querySelector('.en-heard'); e.target.disabled = true; e.target.textContent = '🎙️ J\'écoute…';
-    rec.onresult = (r) => {
-      const said = r.results[0][0].transcript, a = words(norm(ex.say)), b = new Set(words(norm(said)));
+  if (SR) el.querySelector('.en-mic').onclick = async (e) => {
+    const btn = e.currentTarget, out = el.querySelector('.en-heard'); btn.disabled = true; btn.textContent = '🎙️ J\'écoute…'; out.innerHTML = '';
+    try {
+      const said = await listen(), a = words(norm(ex.say)), b = new Set(words(norm(said)));
       const pct = Math.round((a.filter((x) => b.has(x)).length / a.length) * 100);
       out.innerHTML = `<p>Entendu : « ${esc(said)} » — <b>${pct} %</b> des mots reconnus</p>`;
-    };
-    rec.onerror = () => { out.innerHTML = '<p>Micro indisponible : évalue-toi simplement ci-dessous.</p>'; };
-    rec.onend = () => { e.target.disabled = false; e.target.textContent = '🎙️ Recommencer'; };
-    try { rec.start(); } catch (err) { rec.onerror(); }
+    } catch (err) { out.innerHTML = `<p>⚠️ ${esc(err.message)} Tu peux aussi t'évaluer ci-dessous.</p>`; }
+    btn.disabled = false; btn.textContent = '🎙️ Recommencer';
   };
   el.querySelector('.en-grade').onclick = (e) => { const b = e.target.closest('[data-g]'); if (!b || el.dataset.done) return; el.dataset.done = 1; const g = +b.dataset.g; el.querySelectorAll('.en-grade button').forEach((x) => (x.disabled = true)); b.classList.add('sel'); done({ ok: g > 0, part: g / 2, answer: '', noCard: true, silent: true }); };
 };

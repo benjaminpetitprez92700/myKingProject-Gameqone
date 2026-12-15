@@ -53,3 +53,44 @@ export async function sayDialogue(lines, opts = {}) {
 }
 
 export async function sayOne(text, opts) { stopSpeech(); return say(text, opts); }
+
+// ---------- Micro : reconnaissance vocale ----------
+// Dans l'appli (Android / iPhone), la reconnaissance du navigateur intégré ne marche pas :
+// on passe par le module natif du téléphone. Dans un navigateur, on garde webkitSpeechRecognition.
+const nativeSR = () => window.Capacitor?.isNativePlatform?.() && window.Capacitor?.Plugins?.SpeechRecognition;
+const webSR = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+export const canListen = () => !!(nativeSR() || webSR());
+let webRec = null;
+
+export async function stopListening() {
+  try { await nativeSR()?.stop(); } catch (e) {}
+  try { webRec?.abort(); } catch (e) {}
+}
+
+// renvoie la phrase entendue ; lève une erreur au message en français sinon
+export async function listen({ lang } = {}) {
+  stopSpeech();
+  const L = lang || prefs.accent, N = nativeSR();
+  if (N) {
+    let p = await N.checkPermissions().catch(() => ({}));
+    if (p.speechRecognition !== 'granted') p = await N.requestPermissions().catch(() => ({}));
+    if (p.speechRecognition !== 'granted') throw new Error('Autorise le micro pour l\'appli (Réglages du téléphone › Applis › The King Game Arena › Autorisations).');
+    const av = await N.available().catch(() => ({ available: false }));
+    if (!av.available) throw new Error('La reconnaissance vocale n\'est pas disponible sur ce téléphone (installe ou active l\'appli Google).');
+    try { await N.stop(); } catch (e) {}
+    let r;
+    try { r = await N.start({ language: L, maxResults: 3, partialResults: false, popup: false, prompt: 'Speak English…' }); }
+    catch (e) { throw new Error(/no match|didn.t understand|7/i.test(String(e?.message || e)) ? 'Je n\'ai rien compris, réessaie en parlant plus fort.' : 'Micro indisponible : ' + (e?.message || e)); }
+    const t = r?.matches?.[0]; if (!t) throw new Error('Je n\'ai rien entendu, réessaie.');
+    return t;
+  }
+  const SR = webSR(); if (!SR) throw new Error('Pas de reconnaissance vocale ici : utilise le micro du clavier.');
+  return new Promise((res, rej) => {
+    const rec = new SR(); webRec = rec; rec.lang = L; rec.interimResults = false; rec.maxAlternatives = 1;
+    let got = '';
+    rec.onresult = (r) => { got = r.results[0][0].transcript; };
+    rec.onerror = (e) => rej(new Error(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Autorise le micro dans le navigateur.' : e.error === 'no-speech' ? 'Je n\'ai rien entendu, réessaie.' : 'Micro indisponible (' + e.error + ').'));
+    rec.onend = () => { webRec = null; got ? res(got) : rej(new Error('Je n\'ai rien entendu, réessaie.')); };
+    try { rec.start(); } catch (e) { rej(new Error('Micro indisponible.')); }
+  });
+}

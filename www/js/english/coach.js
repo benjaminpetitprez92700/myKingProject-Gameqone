@@ -1,7 +1,7 @@
 // Écrans du coach IA : réglage de la clé, correction de textes, partenaire de conversation.
 import * as AI from './ai.js';
 import { esc, md } from './engine.js';
-import { sayOne, stopSpeech } from './speech.js';
+import { sayOne, stopSpeech, listen, canListen, stopListening } from './speech.js';
 
 const euros = (usd) => { const e = usd * 0.93; return e < 0.01 ? 'moins de 1 centime' : `${e.toFixed(2).replace('.', ',')} €`; };
 const spinner = (txt) => `<div class="ai-wait"><span class="ai-dots"><i></i><i></i><i></i></span> ${esc(txt)}</div>`;
@@ -138,7 +138,7 @@ export function coachViews(ctx) {
     const sc = AI.SCENARIOS.find((s) => s.id === id) || AI.SCENARIOS[0];
     setTitle(`${sc.icon} ${sc.name}`);
     let history = AI.chatStart(sc), busy = false, speak = ctx.d().settings.aiSpeak !== false;
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const SR = canListen();
     root.innerHTML = `<div class="en-page ai-chatpage">
       <div class="ai-top"><button class="btn ghost ai-mini" data-a="voice">${speak ? '🔊 Voix : oui' : '🔇 Voix : non'}</button><button class="btn ghost ai-mini" data-a="end" disabled>🏁 Terminer et bilan</button></div>
       <div class="ai-chat"></div>
@@ -175,11 +175,12 @@ export function coachViews(ctx) {
     ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } };
     root.querySelector('[data-a="voice"]').onclick = (e) => { speak = !speak; ctx.d().settings.aiSpeak = speak; ctx.save(); e.target.textContent = speak ? '🔊 Voix : oui' : '🔇 Voix : non'; if (!speak) stopSpeech(); };
     const mic = root.querySelector('.ai-mic');
-    if (mic) mic.onclick = () => {
-      const rec = new SR(); rec.lang = 'en-GB'; rec.interimResults = false; mic.classList.add('on'); stopSpeech();
-      rec.onresult = (r) => { ta.value = (ta.value ? ta.value + ' ' : '') + r.results[0][0].transcript; };
-      rec.onend = () => mic.classList.remove('on'); rec.onerror = () => mic.classList.remove('on');
-      try { rec.start(); } catch (err) { mic.classList.remove('on'); }
+    if (mic) mic.onclick = async () => {
+      if (mic.classList.contains('on')) { stopListening(); return; }
+      mic.classList.add('on'); ta.placeholder = '🎙️ Parle en anglais…';
+      try { const t = await listen(); ta.value = (ta.value ? ta.value + ' ' : '') + t; }
+      catch (err) { ta.placeholder = '⚠️ ' + err.message; }
+      mic.classList.remove('on'); if (ta.placeholder.startsWith('🎙️')) ta.placeholder = 'Réponds en anglais…';
     };
     endB.onclick = async () => {
       if (busy) return; busy = true; endB.disabled = true; send.disabled = true; stopSpeech();
