@@ -43,16 +43,37 @@ add('rp2', 'Plaque ronde 2×2', 'round', 2, 2, 1, 'round');
 add('cone', 'Cône 1×1', 'cone', 1, 1, 3, 'round');
 add('whp', 'Plaque 2×2 porte-roues', 'holder', 2, 2, 1, 'wheel');
 add('wheel', 'Roue avec pneu', 'wheel', 1, 2, 5, 'wheel');
+// pièces City variées (sans brique) : vitres, porte, pare-brise, garde-boue, roues, pentes courbes, barres…
+const city = (id, fr, kind, w, d, h, extra = {}) => add(id, fr, kind, w, d, h, 'city', { free: true, ...extra });
+city('win12', 'Fenêtre 1×2×2', 'win', 2, 1, 6);
+city('win14', 'Fenêtre 1×4×3', 'win', 4, 1, 9);
+city('door', 'Porte 1×4×6', 'door', 4, 1, 18);
+city('wscr', 'Pare-brise 3×4', 'wscr', 4, 3, 4);
+city('mud', 'Garde-boue 2×4', 'mud', 4, 2, 1);
+city('wcity', 'Roue City avec pneu', 'wheel', 1, 2, 4, { r: 0.85, free: false });
+city('cs21', 'Pente courbe 2×1', 'curve', 1, 2, 2);
+city('cs41', 'Pente courbe 4×1', 'curve', 1, 4, 3);
+city('cs22', 'Pente courbe 2×2', 'curve', 2, 2, 2);
+city('bar', 'Barre / lampadaire', 'bar', 1, 1, 12);
+city('fence', 'Barrière 1×4×1', 'fence', 4, 1, 3);
+city('arch', 'Arche 1×6×2', 'arch', 6, 1, 6);
+city('hl', 'Brique 1×1 phare', 'hl', 1, 1, 3);
+city('jump', 'Plaque 1×2 décalée', 'jump', 2, 1, 1);
+city('grille', 'Tuile grille 1×2', 'grille', 2, 1, 1);
+city('rtile', 'Tuile ronde 2×2', 'rtile', 2, 2, 1);
+city('bush', 'Plante / buisson', 'bush', 2, 2, 6);
+city('fig', 'Figurine', 'fig', 2, 1, 12);
 export const TYPES = T;
 export const TYPE_IDS = Object.keys(T);
 export const CATS = [
-  ['brick', '🧱 Briques'], ['plate', '▭ Plaques'], ['tile', '⬜ Tuiles lisses'], ['slope', '📐 Pentes'], ['round', '⚪ Rondes et cônes'], ['wheel', '🛞 Roues'],
+  ['brick', '🧱 Briques'], ['plate', '▭ Plaques'], ['tile', '⬜ Tuiles lisses'], ['slope', '📐 Pentes'], ['round', '⚪ Rondes et cônes'], ['wheel', '🛞 Roues'], ['city', '🏙️ Pièces City'],
 ];
 
 // remplacements possibles quand une pièce manque (même place, même hauteur)
 export const SUBST = {
   r1: ['b1x1'], cone: ['r1', 'b1x1'], rp1: ['p1x1', 't1x1'], r2: ['b2x2'], rp2: ['p2x2'],
   t1x1: ['p1x1', 'rp1'], t1x2: ['p1x2'], t1x4: ['p1x4'], t2x2: ['p2x2'],
+  wcity: ['wheel'], wheel: ['wcity'], rtile: ['rp2', 't2x2'],
   s1: ['b1x2'], s2: ['b2x2'], s4: ['b2x4'], s1i: ['b1x2'], sc: ['p1x1', 't1x1'],
 };
 

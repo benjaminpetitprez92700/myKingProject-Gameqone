@@ -12,6 +12,52 @@ function studs(list, y, r = 0.3, h = 0.18) {
 }
 function grid(w, d) { const o = []; for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) o.push([i + 0.5 - w / 2, j + 0.5 - d / 2]); return o; }
 
+// ---------- pièces City : chaque forme rend sa géométrie principale (couleur de la pièce) + des sous-parties de couleur fixe ----------
+const box = (w, h, d, x = 0, y = 0, z = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y + h / 2, z); return g; };
+const cyl = (r, h, x = 0, y = 0, z = 0, seg = 16) => { const g = new THREE.CylinderGeometry(r, r, h, seg); g.translate(x, y + h / 2, z); return g; };
+const ball = (r, x, y, z) => { const g = new THREE.SphereGeometry(r, 14, 10); g.translate(x, y, z); return g; };
+// profil (z, y) extrudé sur la largeur w (axe x), centré
+function profile(pts, w, d) { const sh = new THREE.Shape(); pts.forEach(([z, y], i) => (i ? sh.lineTo(z, y) : sh.moveTo(z, y))); const g = new THREE.ExtrudeGeometry(sh, { depth: w - GAP, bevelEnabled: false, curveSegments: 12 }); g.rotateY(Math.PI / 2); g.translate(-(w - GAP) / 2, 0, 0); return g; }
+const merge = (list) => mergeGeometries(list.map((g) => { const n = g.index ? g.toNonIndexed() : g; if (n.attributes.uv) n.deleteAttribute('uv'); if (n.attributes.normal && !n.attributes.normal.count) n.computeVertexNormals(); return n; }));
+const out = (main, subs = [], t) => { const geo = merge(main); return { geo, edge: new THREE.EdgesGeometry(geo, 35), subs: subs.map(([c, list]) => ({ c, geo: merge(list) })), t }; };
+const CITY = {
+  win(T, H, w) { // cadre + vitre
+    const m = [box(w - GAP, 0.3, 1 - GAP, 0, 0, 0), box(w - GAP, 0.3, 1 - GAP, 0, H - 0.3, 0), box(0.25, H, 0.5, -(w / 2 - 0.14), 0, -0.2), box(0.25, H, 0.5, w / 2 - 0.14, 0, -0.2), ...studs(grid(w, 1), H)];
+    if (w >= 4) m.push(box(0.15, H - 0.6, 0.3, 0, 0.3, -0.1));
+    return out(m, [['trans', [box(w - 0.5, H - 0.6, 0.08, 0, 0.3, -0.05)]]]);
+  },
+  door(T, H, w) {
+    const m = [box(w - GAP, 0.3, 1 - GAP), box(w - GAP, 0.4, 1 - GAP, 0, H - 0.4, 0), box(0.3, H, 0.6, -(w / 2 - 0.16), 0, -0.2), box(0.3, H, 0.6, w / 2 - 0.16, 0, -0.2), ...studs(grid(w, 1), H)];
+    const panel = [box(w - 0.7, H - 0.75, 0.15, 0, 0.32, 0.05)];
+    return out(m, [['brown', panel], ['trans', [box(w - 1.4, H * 0.3, 0.17, 0, H * 0.55, 0.05)]], ['yellow', [ball(0.12, w / 2 - 0.7, H * 0.45, 0.2)]]]);
+  },
+  wscr(T, H, w, d) { // pare-brise incliné : bas à l'avant (+z), haut vers l'arrière
+    return out([profile([[d / 2 - 0.02, 0], [d / 2 - 0.02, 0.3], [-d / 2 + 0.35, H - 0.02], [-d / 2 + 0.02, H - 0.02], [-d / 2 + 0.02, H - 0.3], [d / 2 - 0.4, 0]], w, d)]);
+  },
+  mud(T, H, w, d) { // plaque 2×4 avec deux arches de roue sur les côtés
+    const m = [box(w - GAP, H - 0.01, d - GAP), ...studs(grid(2, 2), H)];
+    for (const sx of [-1, 1]) { const sh = new THREE.Shape(); sh.absarc(0, 0, 0.98, 0, Math.PI, false); sh.lineTo(-0.82, 0); sh.absarc(0, 0, 0.82, Math.PI, 0, true); const g = new THREE.ExtrudeGeometry(sh, { depth: 0.9, bevelEnabled: false, curveSegments: 14 }); g.rotateY(Math.PI / 2); g.translate(sx * 1.5 - 0.45, H * 0.5, 0); m.push(g); }
+    return out(m);
+  },
+  curve(T, H, w, d) { // pente courbe : haute à l'arrière (−z), descend en arrondi vers l'avant (+z)
+    const pts = [[-d / 2 + 0.01, 0], [d / 2 - 0.01, 0], [d / 2 - 0.01, 0.12]];
+    for (let i = 1; i <= 12; i++) { const a = (i / 12) * Math.PI / 2; pts.push([-d / 2 + 0.01 + (d - 0.02) * Math.cos(a), 0.12 + (H - 0.13) * Math.sin(a)]); }
+    return out([profile(pts, w, d)]);
+  },
+  bar(T, H) { return out([cyl(0.12, H - 0.25, 0, 0, 0), cyl(0.3, 0.25, 0, H - 0.25, 0), cyl(0.35, 0.15, 0, 0, 0)]); },
+  fence(T, H, w) { const m = [box(w - GAP, 0.2, 0.25, 0, 0, 0)]; for (const x of [-w / 2 + 0.2, -w / 6, w / 6, w / 2 - 0.2]) m.push(box(0.15, H - 0.1, 0.15, x, 0, 0)); m.push(box(w - GAP, 0.15, 0.15, 0, H * 0.45, 0), box(w - GAP, 0.15, 0.15, 0, H - 0.2, 0)); return out(m); },
+  arch(T, H, w) { const sh = new THREE.Shape(); sh.moveTo(-w / 2 + 0.01, 0); sh.lineTo(-w / 2 + 1, 0); sh.absarc(0, 0.2, w / 2 - 1, Math.PI, 0, true); sh.lineTo(w / 2 - 0.01, 0.2); sh.lineTo(w / 2 - 0.01, 0); sh.lineTo(w / 2 - 0.01, H - 0.01); sh.lineTo(-w / 2 + 0.01, H - 0.01); const g = new THREE.ExtrudeGeometry(sh, { depth: 1 - GAP, bevelEnabled: false, curveSegments: 18 }); g.translate(0, 0, -(1 - GAP) / 2); return out([g, ...studs(grid(w, 1), H)]); },
+  hl(T, H) { return out([box(1 - GAP, H - 0.01, 1 - GAP), ...studs([[0, 0]], H)], [['black', [box(0.6, 0.6, 0.05, 0, H / 2 - 0.3, 0.49)]]]); },
+  jump(T, H, w) { return out([box(w - GAP, H - 0.01, 1 - GAP), ...studs([[0, 0]], H)]); },
+  grille(T, H, w) { return out([box(w - GAP, H - 0.01, 1 - GAP)], [['black', [-0.6, -0.2, 0.2, 0.6].map((x) => box(0.12, 0.03, 0.8, x, H - 0.02, 0))]]); },
+  rtile(T, H, w) { return out([cyl(w / 2 - 0.03, H - 0.01, 0, 0, 0, 28)]); },
+  bush(T, H) { const m = [cyl(0.3, 0.5)]; [[0, 0.9, 0, 0.75], [0.5, 1.4, 0.3, 0.6], [-0.5, 1.5, -0.2, 0.6], [0.1, 2, -0.3, 0.55], [-0.2, 1.3, 0.5, 0.5]].forEach(([x, y, z, r]) => m.push(ball(r, x, y, z))); return out(m); },
+  fig(T, H) { // figurine : torse à la couleur de la pièce
+    const m = [box(1.4, 1.2, 0.75, 0, 1.75, 0), cyl(0.18, 1, -0.85, 1.85, 0), cyl(0.18, 1, 0.85, 1.85, 0)];
+    return out(m, [['dblue', [box(0.65, 1.4, 0.75, -0.35, 0.15, 0), box(0.65, 1.4, 0.75, 0.35, 0.15, 0), box(1.4, 0.22, 0.75, 0, 1.53, 0)]], ['yellow', [cyl(0.42, 0.85, 0, 2.95, 0, 20), cyl(0.2, 0.2, 0, 3.8, 0), ball(0.17, -0.85, 1.75, 0.1), ball(0.17, 0.85, 1.75, 0.1)]], ['brown', [ball(0.5, 0, 3.75, -0.05)]], ['black', [ball(0.06, -0.15, 3.45, 0.4), ball(0.06, 0.15, 3.45, 0.4)]]]);
+  },
+};
+
 // toutes les géométries sont centrées en x/z sur leur emprise, base à y = 0
 function build(t) {
   const T = TYPES[t], H = T.h * P, w = T.w, d = T.d;
@@ -38,9 +84,12 @@ function build(t) {
   } else if (T.kind === 'cone') {
     body = new THREE.CylinderGeometry(0.2, 0.48, H - 0.01, 24); body.translate(0, H / 2, 0);
     extra = studs([[0, 0]], H, 0.16, 0.12);
+  } else if (CITY[T.kind]) {
+    return CITY[T.kind](T, H, w, d, t);
   } else if (T.kind === 'wheel') {
-    body = new THREE.CylinderGeometry(0.98, 0.98, 0.8, 28); body.rotateZ(Math.PI / 2); body.translate(0, 1, 0);
-    const hub = new THREE.CylinderGeometry(0.5, 0.5, 0.84, 20); hub.rotateZ(Math.PI / 2); hub.translate(0, 1, 0);
+    const R0 = T.r || 0.98, W0 = T.r ? 0.6 : 0.8;
+    body = new THREE.CylinderGeometry(R0, R0, W0, 28); body.rotateZ(Math.PI / 2); body.translate(0, R0 + 0.02, 0);
+    const hub = new THREE.CylinderGeometry(R0 * 0.5, R0 * 0.5, W0 + 0.04, 20); hub.rotateZ(Math.PI / 2); hub.translate(0, R0 + 0.02, 0);
     extra = [hub]; // le moyeu est gris : géré à part
     return { geo: body, hub, t };
   }
@@ -69,8 +118,9 @@ export function partMesh(p, glow = false) {
   const m = new THREE.Mesh(G.geo, mat(p.c, glow)); grp.add(m);
   if (G.edge) grp.add(new THREE.LineSegments(G.edge, edgeMat));
   if (G.hub) grp.add(new THREE.Mesh(G.hub, hubMat));
+  for (const sb of G.subs || []) grp.add(new THREE.Mesh(sb.geo, mat(sb.c)));
   let rot = 0;
-  if (T.kind === 'slope') rot = [0, Math.PI / 2, Math.PI, -Math.PI / 2][p.r || 0];
+  if (T.kind === 'slope' || T.free) rot = [0, Math.PI / 2, Math.PI, -Math.PI / 2][(p.r || 0) % 4];
   else if (T.kind !== 'wheel' && T.kind !== 'holder' && p.w !== T.w) rot = Math.PI / 2;
   grp.rotation.y = rot;
   grp.position.set(p.x + p.w / 2, p.y * P, p.z + p.d / 2);
@@ -102,7 +152,7 @@ export class Viewer {
     this.root = new THREE.Group(); this.scene.add(this.root);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.08 }));
     disc.rotation.x = -Math.PI / 2; disc.position.y = -0.02; this.disc = disc; this.scene.add(disc);
-    this.az = 0.75; this.el = 0.55; this.zoom = 1; this.t = 0; this.meshes = []; this.anim = [];
+    this.az = 0.45; this.el = 0.5; this.zoom = 1; this.t = 0; this.meshes = []; this.anim = [];
     this._input(); this._loop = this._loop.bind(this); this.running = true; this.last = performance.now(); requestAnimationFrame(this._loop);
   }
   _input() {

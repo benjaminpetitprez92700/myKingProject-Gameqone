@@ -9,8 +9,8 @@ import { setKey, testKey } from '../english/ai.js';
 import { loadCatalog, frName, catIcon, catName } from './catalog.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const KIT_CATS = ['Ville', 'Course', 'Chantier et ferme', 'Bâtiments', 'Espace', 'Mer et air', 'Trains', 'Animaux et créatures'];
-const KIT_ICON = { Ville: '🚓', Course: '🏎️', 'Chantier et ferme': '🚜', Bâtiments: '🏙️', Espace: '🚀', 'Mer et air': '⛵', Trains: '🚂', 'Animaux et créatures': '🐉', 'Sculptures 3D': '🗿', 'Petits modèles': '🧱' };
+const KIT_CATS = ['Scènes', 'Ville', 'Course', 'Chantier et ferme', 'Bâtiments', 'Espace', 'Mer et air', 'Trains', 'Animaux et créatures'];
+const KIT_ICON = { Scènes: '🏖️', Ville: '🚓', Course: '🏎️', 'Chantier et ferme': '🚜', Bâtiments: '🏙️', Espace: '🚀', 'Mer et air': '⛵', Trains: '🚂', 'Animaux et créatures': '🐉', 'Sculptures 3D': '🗿', 'Petits modèles': '🧱' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const dot = (c) => `<i class="bk-dot" style="--c:${COLORS[c]?.hex || '#888'}"></i>`;
 
@@ -247,9 +247,9 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
   // ---------- idées ----------
   // briques hautes ou plaques fines (pièces City) : automatique selon l'inventaire, ou choisi à la main
   const platesHeavy = (inv) => { let pl = 0, br = 0; for (const [k, n] of Object.entries(inv)) { const T = TYPES[unkey(k).t]; if (!T) continue; if (T.h >= 3) br += n * T.w * T.d * 3; else pl += n * T.w * T.d; } return pl > br; };
-  const usePlates = () => d.mode === 'plate' || (d.mode !== 'brick' && platesHeavy(avail()));
+  const usePlates = () => d.mode !== 'brick';
   const opts = () => ({ text: d.text || name, plates: usePlates() });
-  const modeSeg = () => `<div class="bk-seg bk-mode"><button data-md="brick" class="${usePlates() ? '' : 'on'}">🧱 Briques classiques</button><button data-md="plate" class="${usePlates() ? 'on' : ''}">▭ Plaques (City)</button></div>`;
+  const modeSeg = () => `<div class="bk-seg bk-mode"><button data-md="brick" class="${usePlates() ? '' : 'on'}">🧱 Briques classiques</button><button data-md="plate" class="${usePlates() ? 'on' : ''}">🏙️ Pièces City (sans briques)</button></div>`;
   const bindMode = (redo) => root.querySelectorAll('[data-md]').forEach((b) => (b.onclick = () => { d.mode = b.dataset.md; save(); ideasCache = null; fx?.tap?.(); redo(); }));
   const catSize = (m) => Math.min(2, m.sizes.length - 1);
   V.ideas = async () => {

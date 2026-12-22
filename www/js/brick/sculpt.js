@@ -2,7 +2,7 @@
 // On les « voxelise » (1 voxel = 1 tenon × 1 brique), à une échelle choisie selon le nombre de pièces du joueur,
 // puis le planificateur transforme chaque couche en vraies briques.
 import { R } from './plan.js';
-import { NEAR } from './parts.js';
+import { NEAR, TYPES } from './parts.js';
 export { NEAR };
 
 export const SHAPES = ['ellipsoid', 'box', 'cylinder', 'cone', 'torus', 'wedge'];
@@ -74,6 +74,8 @@ export function sculptModel(spec, meta = {}) {
   const roles = {};
   for (const p of spec.parts) if (p.op !== 'sub' && p.color) roles[p.color] = [p.color, ...(NEAR[p.color] || [])];
   if (spec.base !== false) roles.base = spec.baseColors || ['green', 'lgray', 'dgray', 'tan', 'blue'];
+  Object.assign(roles, { tire: ['black', 'dgray'], cframe: ['white', 'lgray', 'black', 'tan', 'dgray', 'red', 'blue'], cdoor: ['brown', 'red', 'blue', 'white', 'dgreen', 'black'], chl: ['trans', 'white', 'yellow'], cfig: ['red', 'blue', 'orange', 'white', 'dblue'], cfig2: ['lime', 'azure', 'yellow', 'green', 'purple'], cbush: ['green', 'dgreen', 'lime'] });
+  for (const c of spec.city || []) if (!roles[c.role]) roles[c.role] = [c.role, ...(NEAR[c.role] || [])];
   const mult = spec.mult || [0.7, 1, 1.4, 1.9, 2.5];
   return {
     id: meta.id || spec.id, name: meta.name || spec.name, icon: meta.icon || spec.icon || '✨', cat: meta.cat || spec.cat || 'Sculptures 3D',
@@ -81,15 +83,95 @@ export function sculptModel(spec, meta = {}) {
     build(B, s, opts = {}) {
       // mode plaques (pièces City) : une couche = une plaque (0,4 tenon de haut) au lieu d'une brique → plus fin et détaillé
       const pm = !!opts.plates, k = mult[s] * (spec.scale || 1);
-      const raw = voxelize(spec, k, pm ? 0.4 : 1.2);
+      // en mode City : vraies roues, fenêtres, portes, phares à la place des formes en briques
+      const conv = pm ? cityItems(spec, k) : { skip: new Set(), wheels: [], faces: [], extra: [] };
+      const raw = voxelize(conv.skip.size ? { ...spec, parts: spec.parts.filter((p) => !conv.skip.has(p)) } : spec, k, pm ? 0.4 : 1.2);
       const v = spec.hollow === false ? raw : hollow(raw, pm ? 6 : 2);
+      const items = pm ? placeItems(v, conv, k) : [];
+      const occ = new Set(); for (const it of items) for (let l = it.l; l < it.l + it.h; l++) for (let j = it.z; j < it.z + it.d; j++) for (let i = it.x; i < it.x + it.w; i++) occ.add(`${i},${l},${j}`);
       const layers = [];
       let i0 = 1e9, i1 = -1e9, j0 = 1e9, j1 = -1e9;
       for (const [kk, c] of v) { const [i, l, j] = kk.split(',').map(Number); (layers[l] = layers[l] || []).push([i, j, c]); if (l === 0) { i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); } }
-      if (spec.base !== false && i0 < 1e9) { B.fill('plate', R(i0 - 1, j0 - 1, i1 - i0 + 3, j1 - j0 + 3, 'base')); B.step(); }
-      for (let l = 0; l < layers.length; l++) { if (layers[l]) B.fill(pm ? 'plate' : 'brick', layers[l]); else B.up(pm ? 1 : 3); }
+      if (spec.base !== false && i0 < 1e9) {
+        B.fill('plate', R(i0 - 1, j0 - 1, i1 - i0 + 3, j1 - j0 + 3, 'base')); B.step();
+        if (pm && spec.base) { // petit décor City devant : figurines et buissons
+          const mid = Math.round((i0 + i1) / 2), w = i1 - i0;
+          items.push({ t: 'fig', role: 'cfig', x: mid - 4, z: j1 + 1, l: 0, h: 0 }, { t: 'fig', role: 'cfig2', x: mid + 2, z: j1 + 1, l: 0, h: 0 });
+          if (w >= 6) items.push({ t: 'bush', role: 'cbush', x: i0 - 1, z: j1, l: 0, h: 0 }, { t: 'bush', role: 'cbush', x: i1, z: j1, l: 0, h: 0 });
+        }
+      }
+      const at = {}; for (const it of items) (at[it.l] = at[it.l] || []).push(it);
+      const L = Math.max(layers.length, ...items.map((it) => it.l + 1));
+      for (let l = 0; l < L; l++) {
+        for (const it of at[l] || []) B.put(it.t, it.role, it.x, it.z, it.r || 0);
+        const cells = layers[l] || [];
+        if (!cells.length) { B.up(pm ? 1 : 3); continue; }
+        if (!pm) { B.fill('brick', cells); continue; }
+        // les dessus visibles sont finis en tuiles lisses, comme dans les boîtes City
+        const top = [], under = [];
+        for (const c of cells) (raw.has(`${c[0]},${l + 1},${c[1]}`) || occ.has(`${c[0]},${l + 1},${c[1]}`) ? under : top).push(c);
+        if (top.length && under.length) { B.fill('tile', top, { stay: true }); B.fill('plate', under); }
+        else B.fill(top.length ? 'tile' : 'plate', cells);
+      }
     },
   };
+}
+
+// repère dans la description les formes qui deviennent de vraies pièces City
+function cityItems(spec, k) {
+  const skip = new Set(), wheels = [], faces = [];
+  for (const p of spec.parts) {
+    if (p.op === 'sub') continue;
+    if (p.wh) { if (p.wh.r * k <= 2.4) { skip.add(p); if (p.wh.tire) wheels.push(p.wh); } continue; }
+    if (p.shape !== 'box' || p.yaw) continue;
+    const thinZ = p.sz <= 0.6 && Math.abs(p.z) > 0.5, W = 2 * p.sx * k, H = (2 * p.sy * k) / 0.4;
+    if (p.color === 'trans' && thinZ && W >= 1.8 && H >= 5.5) faces.push({ kind: 'win', p });
+    else if (p.color === 'brown' && thinZ && W >= 1.8 && H >= 13 && p.y - p.sy < 0.6) faces.push({ kind: 'door', p });
+    else if (p.color === 'yellow' && Math.max(p.sx, p.sy, p.sz) <= 0.8 && Math.abs(p.z) > 2) faces.push({ kind: 'hl', p });
+  }
+  return { skip, wheels, faces, extra: spec.city || [] };
+}
+
+function placeItems(v, conv, k) {
+  const out = [], has = (i, l, j) => v.has(`${i},${l},${j}`);
+  let I0 = 1e9, I1 = -1e9, J0 = 1e9, J1 = -1e9, LM = 0;
+  for (const kk of v.keys()) { const [i, l, j] = kk.split(',').map(Number); I0 = Math.min(I0, i); I1 = Math.max(I1, i); J0 = Math.min(J0, j); J1 = Math.max(J1, j); LM = Math.max(LM, l); }
+  // rangée de façade (avant +z ou arrière −z) sur une zone : la plus en avant où il y a de la matière
+  const frontRow = (ia, ib, la, lb, dir) => {
+    let best = null;
+    for (let i = ia; i < ib; i++) for (let l = la; l < lb; l++) for (let j = J0; j <= J1; j++) if (has(i, l, j) && (best === null || (dir > 0 ? j > best : j < best))) best = j;
+    return best;
+  };
+  const carve = (it) => { for (let l = it.l; l < it.l + it.h; l++) for (let j = it.z; j < it.z + it.d; j++) for (let i = it.x; i < it.x + it.w; i++) v.delete(`${i},${l},${j}`); };
+  const taken = new Set(), free = (it) => { for (let l = it.l; l < it.l + Math.max(1, it.h); l++) for (let i = it.x; i < it.x + it.w; i++) for (let j = it.z; j < it.z + it.d; j++) if (taken.has(`${i},${l},${j}`)) return false; return true; };
+  const add = (it, cut = true) => { if (!free(it)) return; for (let l = it.l; l < it.l + Math.max(1, it.h); l++) for (let i = it.x; i < it.x + it.w; i++) for (let j = it.z; j < it.z + it.d; j++) taken.add(`${i},${l},${j}`); if (cut) carve(it); out.push(it); };
+  for (const { kind, p } of conv.faces) {
+    const dir = p.z > 0 ? 1 : -1, r = dir > 0 ? 0 : 2;
+    const xa = Math.round((p.x - p.sx) * k), xb = Math.round((p.x + p.sx) * k), la = Math.max(0, Math.round(((p.y - p.sy) * k) / 0.4)), lb = Math.min(LM + 1, Math.round(((p.y + p.sy) * k) / 0.4));
+    const row = frontRow(xa, xb, la, lb, dir); if (row === null) continue;
+    if (kind === 'hl') { const x = Math.round(p.x * k - 0.5), l = Math.max(0, Math.round((p.y * k) / 0.4) - 1); if (has(x, l, row)) add({ t: 'hl', role: 'chl', x, z: row, l, h: 3, w: 1, d: 1, r }); continue; }
+    if (kind === 'door') { const T = TYPES.door, x = Math.round(p.x * k - T.w / 2); add({ t: 'door', role: 'cdoor', x, z: row, l: la, h: T.h, w: T.w, d: 1, r }); continue; }
+    const W = xb - xa, H = lb - la, T = W >= 4 && H >= 9 ? TYPES.win14 : TYPES.win12;
+    if (H < T.h) continue;
+    const n = Math.max(1, Math.floor(W / (T.w + 1))), span = n * T.w + (n - 1), x0 = xa + Math.floor((W - span) / 2);
+    const rows = Math.max(1, Math.floor((H + 1) / (T.h + 1)));
+    for (let q = 0; q < rows; q++) for (let m = 0; m < n; m++) {
+      const l = la + Math.floor((H - rows * T.h - (rows - 1)) / 2) + q * (T.h + 1);
+      const it = { t: T.id, role: 'cframe', x: x0 + m * (T.w + 1), z: row, l, h: T.h, w: T.w, d: 1, r };
+      let ok = true; for (let i = it.x; i < it.x + it.w && ok; i++) if (!has(i, l, row) || !has(i, l + T.h - 1, row)) ok = false;
+      if (ok) add(it);
+    }
+  }
+  // pièces City posées par le modèle lui-même (figurines, lampadaires, barrières…)
+  for (const c of conv.extra) { const T = TYPES[c.t], rot = (c.r || 0) % 2 === 1, w = rot ? T.d : T.w, d = rot ? T.w : T.d; add({ t: c.t, role: c.role, x: Math.round(c.x * k - w / 2), z: Math.round(c.z * k - d / 2), l: Math.max(0, Math.round((c.y * k) / 0.4)), h: 0, w, d, r: c.r || 0 }, false); }
+  // vraies roues : posées au sol, contre le flanc du véhicule
+  for (const w of conv.wheels) {
+    const z = Math.round(w.z * k) - 1, side = w.x > 0 ? 1 : -1;
+    let edge = null; for (const kk of v.keys()) { const [i, , j] = kk.split(',').map(Number); if (j >= z && j <= z + 1 && (edge === null || (side > 0 ? i > edge : i < edge))) edge = i; }
+    if (edge === null) edge = Math.round(w.x * k) - side;
+    add({ t: 'wcity', role: 'tire', x: edge + side, z, l: 0, h: 0, w: 1, d: 2 }, false);
+  }
+  return out;
 }
 
 // ---------- bibliothèque ----------
@@ -168,7 +250,7 @@ export const SCULPTS = [
 ];
 
 // ---------- modèles tout faits : véhicules et engins (inspirés des grandes gammes du commerce) ----------
-const wheel = (x, z, r, hw = 0.8) => [cy(x, r, z, hw, r, r, 'black', { axis: 'x' }), cy(x + Math.sign(x) * 0.15, r, z, hw, r * 0.45, r * 0.45, 'lgray', { axis: 'x' })];
+const wheel = (x, z, r, hw = 0.8) => [cy(x, r, z, hw, r, r, 'black', { axis: 'x', wh: { x, z, r, tire: true } }), cy(x + Math.sign(x) * 0.15, r, z, hw, r * 0.45, r * 0.45, 'lgray', { axis: 'x', wh: { x, z, r } })];
 const axle = (zs, x, r, hw) => zs.flatMap((z) => [...wheel(x, z, r, hw), ...wheel(-x, z, r, hw)]);
 const K = (o) => ({ cat: 'Véhicules et engins', kit: true, base: false, mult: [0.8, 1.1, 1.5, 2, 2.7, 3.5], ...o });
 
@@ -308,3 +390,33 @@ KITS.push(
     { id: 'shark', name: 'Requin', icon: '🦈', parts: [cy(0, 1, 0, 0.6, 1, 0.6, 'black'), e(0, 4, 0, 2, 2, 7, 'lgray'), e(0, 3.4, 0.5, 1.7, 1.4, 6, 'white'), e(0, 4.3, 0, 2, 1.8, 7, 'lgray'), co(0, 7, -0.5, 0.4, 1.6, 1.6, 'lgray'), b(0, 4.5, -7.5, 0.35, 2.4, 0.8, 'lgray'), b(0, 3, 2, 3.6, 0.35, 1, 'lgray'), ...sd((s) => e(s * 1.3, 4.8, 5, 0.3, 0.3, 0.3, 'black')), b(0, 3.2, 5.8, 0.9, 0.3, 0.6, 'dred')] },
   ]),
 );
+
+// ---------- scènes : plusieurs éléments sur un même décor (façon grandes boîtes de ville) ----------
+const winRow = (x0, x1, y, z, step, hw, hh, depth) => { const o = []; for (let x = x0; x <= x1; x += step) o.push(b(x, y, z, hw, hh, depth, null, { op: 'sub' })); return o; };
+const ci = (t, role, x, y, z, r = 0) => ({ t, role, x, y, z, r });
+KITS.push(K({ id: 'beachtram', name: 'Tram de bord de mer', icon: '🏖️', cat: 'Scènes', mult: [0.5, 0.7, 0.9, 1.2, 1.5],
+  city: [ci('fig', 'yellow', 3, 1.25, 5), ci('fig', 'white', 7, 1.25, 1.5), ci('fig', 'orange', 16, 2.3, -6.5), ci('fig', 'azure', -8, 1.25, 1),
+    ci('bar', 'black', -15, 1.25, -1.5), ci('bar', 'black', 2.5, 1.25, -1.5), ci('fence', 'white', 13, 2.3, -3.5), ci('fence', 'white', 13, 2.3, -7.5),
+    ci('rtile', 'red', -2, 1.25, 9), ci('bush', 'green', -13, 1.25, 9), ci('bush', 'dgreen', 3, 1.25, 10), ci('grille', 'lgray', -10, 2.05, 3)],
+  parts: [
+  // décor : sable, mer, voie
+  b(0, 0.6, 0, 20, 0.6, 12, 'tan'), b(14, 0.6, -6, 6, 0.65, 6, 'azure'), b(17, 0.6, 3, 3, 0.65, 9, 'azure'),
+  b(-5, 0.6, -5, 15, 0.65, 3, 'lgray'), ...[-6.2, -3.8].map((z) => b(-5, 1.5, z, 15, 0.3, 0.4, 'dgray')),
+  // tram : châssis, caisse bleue, haut beige ajouré, toit, lanternes dorées
+  b(-6, 2.4, -5, 8, 0.6, 2.6, 'dgray'), b(-6, 4, -5, 8, 1.1, 2.6, 'azure'), b(-6, 6.6, -5, 8, 1.6, 2.6, 'tan'),
+  ...winRow(-12, 0, 6.6, -5, 2.4, 0.8, 1.1, 3), b(-6, 8.6, -5, 8.4, 0.5, 2.9, 'lgray'), b(-6, 9.3, -5, 6, 0.4, 1.6, 'dgray'),
+  ...[-14.2, 2.2].flatMap((x) => [b(x, 5.2, -5, 0.6, 2.8, 2.4, 'azure'), b(x, 6.6, -5, 0.65, 1, 1.6, 'trans')]),
+  e(-14.9, 4, -5, 0.3, 0.5, 0.5, 'yellow'), ...[-11, -1].map((x) => cy(x, 10.2, -5, 0.45, 0.6, 0.45, 'yellow')),
+  // arche blanche de la plage avec son panneau
+  cy(9, 8, -1, 3.9, 2.6, 0.9, 'white', { axis: 'z' }), cy(9, 8, -1, 2.1, 1.9, 1.3, null, { axis: 'z', op: 'sub' }),
+  ...[6, 12].map((x) => b(x, 4, -1, 0.9, 4, 0.9, 'white')), b(9, 9.6, -0.2, 2.2, 0.8, 0.4, 'azure'), ...[6, 12].map((x) => cy(x, 8.6, -0.1, 0.35, 0.5, 0.35, 'yellow')),
+  // ponton en bois au-dessus de l'eau
+  b(15.5, 1.9, -5.5, 4.5, 0.4, 2, 'brown'), ...[12, 19].flatMap((x) => [b(x, 1, -4, 0.35, 1, 0.35, 'brown'), b(x, 1, -7, 0.35, 1, 0.35, 'brown')]), cy(17, 2.8, -3.6, 0.8, 0.6, 0.25, 'red', { axis: 'z' }),
+  // palmiers
+  ...[[-17, 7], [18.5, 9]].flatMap(([x, z]) => [cy(x, 4, z, 0.6, 4, 0.6, 'brown'), e(x, 8.4, z, 3.2, 0.8, 3.2, 'green'), e(x, 9, z, 1.5, 0.8, 1.5, 'dgreen')]),
+  // marchand de glaces, barrière de chantier, planche de surf, phoque, ballon
+  b(9, 2, 3.5, 1.5, 1, 1, 'white'), cy(9, 3.8, 3.5, 0.15, 1.2, 0.15, 'lgray'), co(9, 5.4, 3.5, 2.2, 0.6, 2.2, 'red'),
+  b(1, 2, -1.2, 2.2, 0.5, 0.3, 'yellow'), ...[-0.6, 2.6].map((x) => b(x, 1.4, -1.2, 0.3, 0.9, 0.3, 'black')),
+  e(5, 3, 7, 0.4, 2.4, 1, 'azure'), e(13, 1.8, 7, 1.3, 0.7, 2.2, 'brown'), e(12.6, 2.4, 8.8, 0.6, 0.6, 0.6, 'brown'),
+  e(-3, 1.8, 6, 0.8, 0.8, 0.8, 'red'), b(-10, 1.6, 3, 2.5, 0.4, 0.8, 'brown'), ...[-12, -8].map((x) => b(x, 1, 3, 0.3, 0.5, 0.6, 'dgray')),
+] }));

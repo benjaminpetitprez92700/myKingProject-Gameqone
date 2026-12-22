@@ -27,6 +27,26 @@ export function typeFromName(name) {
   const s = String(name || '').replace(/\s*\[[^\]]*\]/g, '').replace(/ with(?:out)? (?:Bottom )?(?:Groove|Pin|Tube|Stud Holder)s?$/, '').replace(/\s+/g, ' ').trim();
   let m;
   const sz = (k, a, b) => typeFor(k, +a, +b) || null;
+  const raw = String(name || '');
+  // pièces City variées
+  if (/^Window 1 x 2 x 2(?! 2)/.test(raw)) return 'win12';
+  if (/^Window 1 x 4 x 3/.test(raw)) return 'win14';
+  if (/^Door 1 x 4 x 6/.test(raw)) return 'door';
+  if (/^Windscreen 3 x 4 x 1/.test(raw)) return 'wscr';
+  if (/^(Vehicle )?Mudguard (2 x 4|4 x 2)/.test(raw)) return 'mud';
+  if (/^Tyre/.test(raw)) return 'wcity';
+  if (/^Slope Curved 2 x 1(?! Inverted)/.test(raw)) return 'cs21';
+  if (/^Slope Curved 4 x 1(?! Inverted| Double)/.test(raw)) return 'cs41';
+  if (/^Slope Curved 2 x 2(?! Inverted)/.test(raw)) return 'cs22';
+  if (/^Bar (3L|4L|6L|1 x 4|1 x 6)\b|Lamp Post|Lamppost/.test(raw)) return 'bar';
+  if (/^Fence 1 x 4 x 1/.test(raw)) return 'fence';
+  if (/^Arch 1 x 6 x 2/.test(raw)) return 'arch';
+  if (/^Brick Special 1 x 1 with Headlight/.test(raw)) return 'hl';
+  if (/^Plate Special 1 x 2 with 1 Stud.*Jumper/.test(raw)) return 'jump';
+  if (/^Tile Special 1 x 2 Grille/.test(raw)) return 'grille';
+  if (/^Tile Round 2 x 2/.test(raw)) return 'rtile';
+  if (/^Plant, (Leaves|Bush|Shrub|Flower Stem|Tree)|^Plant Bush/.test(raw)) return 'bush';
+  if (/^Minifig(ure)?$/.test(raw)) return 'fig';
   if ((m = s.match(/^Brick (\d+) x (\d+)$/))) return sz('brick', m[1], m[2]);
   if ((m = s.match(/^(?:Plate|Baseplate) (\d+) x (\d+)(?: with Rounded Corners)?$/))) return sz('plate', m[1], m[2]);
   if ((m = s.match(/^Tile (\d+) x (\d+)(?: with Groove)?$/))) return sz('tile', m[1], m[2]);

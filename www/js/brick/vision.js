@@ -49,7 +49,7 @@ Method:
 3. Identify each piece by its official LEGO design number as used by Rebrickable / BrickLink (e.g. 3023 = Plate 1 x 2, 3069b = Tile 1 x 2, 3039 = Slope 45° 2 x 2, 99780 = Bracket 1 x 2 - 1 x 2 Inverted, 6141/4073 = Plate Round 1 x 1, 2412b = Tile 1 x 2 Grille, 3062b = Brick Round 1 x 1, 4865 = Panel 1 x 2 x 1, 973 = minifig torso). Count studs to get sizes; distinguish bricks (tall), plates (1/3 height) and tiles (no studs).
 4. Every piece counts: special parts, Technic, wheels, windows, minifigure parts (heads, torsos, legs, hair, hats, accessories), plants, animals. A complete assembled minifigure counts as one "Minifigure" (part_num "minifig"). Pieces still attached together: list each piece you can identify.
 5. If you are unsure of the exact number, give the closest standard part and set confidence "low". If you really cannot give a number, use part_num "?" with a precise English name.
-6. "build_type": if the piece is (or behaves exactly like) one of these basic shapes, give its id, otherwise "none":
+6. "build_type": if the piece is (or behaves exactly like) one of these shapes (basic parts and common City parts: windows, doors, windscreens, mudguards, tyres, curved slopes, bars, fences, headlight bricks, jumpers, grille tiles, round tiles, plants, minifigures), give its id, otherwise "none":
 ${cat}
 
 Allowed colours (map each piece to the closest one):
@@ -111,7 +111,7 @@ export async function analyze(img, { onStatus, mode = 'eco' } = {}) {
 export function normalize(p) {
   const ref = p.part_num === 'minifig' ? null : findPart(p.part_num);
   const name = ref?.name || p.name || 'Pièce';
-  const type = typeFromName(name) || (TYPES[p.build_type] ? p.build_type : null);
+  const type = p.part_num === 'minifig' ? 'fig' : typeFromName(name) || (TYPES[p.build_type] ? p.build_type : null);
   const part = ref?.num || (p.part_num && p.part_num !== '?' ? String(p.part_num).toLowerCase() : 'n:' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40));
   return { type, part, name, cat: ref?.cat || (p.part_num === 'minifig' ? 13 : 0), color: p.color, count: p.count, confidence: p.confidence, known: !!ref };
 }
