@@ -35,7 +35,7 @@ function inside(p, x, y, z) {
 }
 
 // renvoie Map 'i,l,j' -> couleur
-export function voxelize(spec, k) {
+export function voxelize(spec, k, BH = 1.2) {
   const parts = spec.parts;
   let x0 = 1e9, x1 = -1e9, y1 = 0, z0 = 1e9, z1 = -1e9;
   for (const p of parts) {
@@ -55,14 +55,14 @@ export function voxelize(spec, k) {
 }
 
 // évide l'intérieur (les voxels entourés de partout) pour économiser des pièces
-export function hollow(vox) {
+export function hollow(vox, keep = 2) {
   const out = new Map();
   for (const [kk, c] of vox) {
     const [i, l, j] = kk.split(',').map(Number);
     const full = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].every(([a, b, d]) => vox.has(`${i + a},${l + b},${j + d}`))
       && [[1, 1], [-1, 1], [1, -1], [-1, -1]].every(([a, d]) => vox.has(`${i + a},${l},${j + d}`));
     // on garde un plancher plein sous les couches pour que les plafonds aient un appui
-    if (!full || !vox.has(`${i},${l + 2},${j}`)) out.set(kk, c);
+    if (!full || !vox.has(`${i},${l + keep},${j}`)) out.set(kk, c);
   }
   return out;
 }
@@ -77,15 +77,17 @@ export function sculptModel(spec, meta = {}) {
   const mult = spec.mult || [0.7, 1, 1.4, 1.9, 2.5];
   return {
     id: meta.id || spec.id, name: meta.name || spec.name, icon: meta.icon || spec.icon || '✨', cat: meta.cat || spec.cat || 'Sculptures 3D',
-    sizes: meta.sizes || ['Mini', 'Petit', 'Moyen', 'Grand', 'Géant'].slice(0, mult.length), sculpt: true, kit: !!spec.kit, spec, roles, mult,
-    build(B, s) {
-      const k = mult[s] * (spec.scale || 1);
-      const v = spec.hollow === false ? voxelize(spec, k) : hollow(voxelize(spec, k));
+    sizes: meta.sizes || ['Mini', 'Petit', 'Moyen', 'Grand', 'Géant', 'Expert', 'Ultime'].slice(0, mult.length), sculpt: true, kit: !!spec.kit, spec, roles, mult,
+    build(B, s, opts = {}) {
+      // mode plaques (pièces City) : une couche = une plaque (0,4 tenon de haut) au lieu d'une brique → plus fin et détaillé
+      const pm = !!opts.plates, k = mult[s] * (spec.scale || 1);
+      const raw = voxelize(spec, k, pm ? 0.4 : 1.2);
+      const v = spec.hollow === false ? raw : hollow(raw, pm ? 6 : 2);
       const layers = [];
       let i0 = 1e9, i1 = -1e9, j0 = 1e9, j1 = -1e9;
       for (const [kk, c] of v) { const [i, l, j] = kk.split(',').map(Number); (layers[l] = layers[l] || []).push([i, j, c]); if (l === 0) { i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); } }
       if (spec.base !== false && i0 < 1e9) { B.fill('plate', R(i0 - 1, j0 - 1, i1 - i0 + 3, j1 - j0 + 3, 'base')); B.step(); }
-      for (let l = 0; l < layers.length; l++) { if (layers[l]) B.fill('brick', layers[l]); else B.up(3); }
+      for (let l = 0; l < layers.length; l++) { if (layers[l]) B.fill(pm ? 'plate' : 'brick', layers[l]); else B.up(pm ? 1 : 3); }
     },
   };
 }
@@ -168,7 +170,7 @@ export const SCULPTS = [
 // ---------- modèles tout faits : véhicules et engins (inspirés des grandes gammes du commerce) ----------
 const wheel = (x, z, r, hw = 0.8) => [cy(x, r, z, hw, r, r, 'black', { axis: 'x' }), cy(x + Math.sign(x) * 0.15, r, z, hw, r * 0.45, r * 0.45, 'lgray', { axis: 'x' })];
 const axle = (zs, x, r, hw) => zs.flatMap((z) => [...wheel(x, z, r, hw), ...wheel(-x, z, r, hw)]);
-const K = (o) => ({ cat: 'Véhicules et engins', kit: true, base: false, mult: [0.8, 1.1, 1.5, 2], ...o });
+const K = (o) => ({ cat: 'Véhicules et engins', kit: true, base: false, mult: [0.8, 1.1, 1.5, 2, 2.7, 3.5], ...o });
 
 export const KITS = [
   K({ id: 'f1', name: 'Formule 1', icon: '🏎️', parts: [
@@ -236,3 +238,73 @@ export const KITS = [
     ...[1, -1].flatMap((s) => [b(s * 1.8, 1.3, 3, 0.3, 0.6, 0.3, 'dgray'), b(s * 1.8, 1.3, -1, 0.3, 0.6, 0.3, 'dgray')]),
   ] }),
 ];
+
+// ---------- encore plus de modèles, rangés par gamme ----------
+const CATS_KIT = { f1: 'Course', supercar: 'Course', police: 'Ville', firetruck: 'Ville', bus: 'Ville', helico: 'Mer et air', tractor: 'Chantier et ferme', harvester: 'Chantier et ferme', excavator: 'Chantier et ferme', bulldozer: 'Chantier et ferme', dumper: 'Chantier et ferme', crane: 'Chantier et ferme' };
+for (const k of KITS) k.cat = CATS_KIT[k.id] || k.cat;
+const G = (cat, list) => list.map((o) => { const k = K({ ...o, cat }); if (k.mult.length < 6) { const m = k.mult, r = m[m.length - 1] / m[m.length - 2]; while (m.length < 6) m.push(+(m[m.length - 1] * Math.max(1.25, r)).toFixed(2)); } return k; });
+const sd = (f) => [f(1), f(-1)];
+const glass = (y, z, w, h) => b(0, y, z, w, h, 0.5, 'trans');
+
+KITS.push(
+  ...G('Ville', [
+    { id: 'ambulance', name: 'Ambulance', icon: '🚑', parts: [b(0, 3.2, -1, 3, 2.2, 6, 'white'), b(0, 2.6, 6, 3, 1.6, 1.8, 'white'), glass(3.4, 7.4, 2.6, 0.6), b(0, 2.4, -1, 3.05, 0.4, 6.05, 'red'), b(0, 5.7, 4, 1.6, 0.45, 0.6, 'blue'), b(0, 3.6, -7, 2, 1, 0.5, 'trans'), ...axle([5, -4], 3.1, 1.3, 0.8)] },
+    { id: 'garbage', name: 'Camion poubelle', icon: '🗑️', parts: [b(0, 1.5, 0, 2.6, 0.45, 9, 'dgray'), b(0, 3, 7, 3, 2, 2, 'green'), glass(3.8, 8.9, 2.6, 0.7), b(0, 4, -2, 3.2, 2.8, 6, 'dgreen'), b(0, 4, -8.4, 3, 2.6, 0.6, 'lgray'), b(0, 5.6, 7, 1.2, 0.4, 0.5, 'orange'), ...axle([7, -3, -6.3], 3.1, 1.5, 0.8)] },
+    { id: 'towtruck', name: 'Dépanneuse', icon: '🛻', parts: [b(0, 3, 4, 3, 2, 2, 'yellow'), glass(3.8, 6, 2.6, 0.7), b(0, 1.9, -4, 3, 0.5, 5, 'dgray'), b(0, 3.6, -8, 0.6, 1.6, 0.6, 'dgray'), b(0, 5, -6.5, 0.4, 0.4, 2, 'dgray'), b(0, 5.4, 4, 1.4, 0.4, 0.6, 'orange'), ...axle([4.5, -5], 3.1, 1.4, 0.8)] },
+    { id: 'icecream', name: 'Camion de glaces', icon: '🍦', parts: [b(0, 3.4, -1, 3, 2.4, 5.5, 'pink'), b(0, 2.6, 5.5, 3, 1.6, 1.5, 'white'), glass(3.4, 6.9, 2.6, 0.6), b(3, 3.8, -1, 0.5, 1, 3, 'trans'), b(3.5, 5.2, -1, 0.8, 0.35, 4, 'azure'), cy(0, 6.6, -1, 0.9, 0.9, 0.9, 'tan'), e(0, 8.2, -1, 1.5, 1.2, 1.5, 'white'), e(0, 9.4, -1, 0.5, 0.5, 0.5, 'red'), ...axle([4.5, -4.5], 3.1, 1.3, 0.8)] },
+    { id: 'camper', name: 'Camping-car', icon: '🚐', parts: [b(0, 3.6, -1.5, 3, 2.6, 6.5, 'white'), b(0, 2.6, 6, 3, 1.6, 1.8, 'white'), b(0, 5.6, 5, 3, 0.9, 2, 'white'), glass(3.4, 7.5, 2.6, 0.6), b(0, 2.4, -1, 3.05, 0.45, 8, 'tan'), b(3, 4.4, -2, 0.5, 0.8, 2, 'trans'), b(-3, 4.4, -2, 0.5, 0.8, 2, 'trans'), b(0, 6.6, -3, 1.5, 0.4, 1.5, 'lgray'), ...axle([5, -5], 3.1, 1.4, 0.8)] },
+    { id: 'schoolbus', name: 'Bus scolaire', icon: '🚌', parts: [b(0, 4, -1, 3.2, 2.8, 9.5, 'yellow'), b(0, 2.8, 9.5, 3, 1.6, 1.5, 'yellow'), b(0, 4.8, -1, 3.3, 0.9, 9, 'trans'), b(0, 3.2, 0, 3.3, 0.3, 11, 'black'), glass(4.8, 8.6, 2.8, 1), b(0, 2.2, 11, 3, 0.4, 0.5, 'black'), ...axle([7.5, -7], 3.2, 1.5, 0.8)] },
+    { id: 'tram', name: 'Tramway', icon: '🚋', parts: [b(0, 3.6, 0, 2.8, 2.6, 13, 'white'), b(0, 4.4, 0, 2.9, 1, 12.5, 'trans'), b(0, 2, 0, 2.85, 0.5, 13.05, 'red'), e(0, 3.6, 13, 2.8, 2.6, 1.5, 'white'), e(0, 4.4, 13.4, 2.4, 1, 1.2, 'trans'), b(0, 6.8, 0, 0.3, 0.8, 1.5, 'dgray'), b(0, 7.6, 0, 1.5, 0.3, 0.3, 'dgray'), ...axle([9, -9], 2.4, 0.9, 0.4)] },
+    { id: 'monstertruck', name: 'Monster truck', icon: '🚙', parts: [b(0, 3.8, 0, 1.5, 0.6, 4.5, 'dgray'), b(0, 5.2, 0, 2.8, 1.4, 5, 'blue'), b(0, 7.2, -0.5, 2.4, 1, 2.5, 'trans'), b(0, 8.4, -0.5, 2.5, 0.35, 2.6, 'blue'), b(0, 5.6, 5, 2.4, 0.5, 0.5, 'lime'), ...axle([3.8, -3.8], 3.6, 2.8, 1.2)] },
+    { id: 'jeep', name: '4×4 tout-terrain', icon: '🚙', parts: [b(0, 3, 0, 3, 1.4, 6, 'dgreen'), b(0, 5.2, -1, 2.8, 1, 3.5, 'dgreen'), b(0, 5.2, -1, 2.9, 0.6, 3.6, 'trans'), cy(0, 3.6, -6.3, 1.3, 1.3, 0.4, 'black', { axis: 'z' }), b(0, 1.9, 6.2, 3, 0.45, 0.45, 'black'), b(0, 6.4, -1, 2.4, 0.3, 2.8, 'black'), ...sd((s) => b(s * 2, 3.2, 6, 0.6, 0.4, 0.4, 'yellow')), ...axle([4, -4], 3.1, 1.6, 0.8)] },
+    { id: 'moto', name: 'Moto', icon: '🏍️', mult: [1.3, 1.7, 2.2, 2.8], parts: [b(0, 2.6, 0, 0.6, 0.6, 3, 'red'), e(0, 3.5, 1, 0.9, 0.7, 1.4, 'red'), b(0, 3.5, -1.4, 0.7, 0.35, 1.4, 'black'), b(0, 4.4, 2.6, 1.6, 0.3, 0.3, 'dgray'), b(0, 3, 3.2, 0.3, 1.4, 0.3, 'lgray'), b(0.6, 1.8, -1.5, 0.3, 0.3, 1.6, 'lgray'), cy(0, 1.4, 3.6, 0.5, 1.4, 1.4, 'black', { axis: 'x' }), cy(0, 1.4, -3, 0.5, 1.4, 1.4, 'black', { axis: 'x' }), cy(0, 1.4, 3.6, 0.55, 0.6, 0.6, 'lgray', { axis: 'x' }), cy(0, 1.4, -3, 0.55, 0.6, 0.6, 'lgray', { axis: 'x' })] },
+  ]),
+  ...G('Course', [
+    { id: 'rally', name: 'Voiture de rallye', icon: '🏁', parts: [b(0, 2.4, 0, 3, 1, 6, 'azure'), b(0, 4.4, -0.5, 2.7, 1, 3, 'azure'), b(0, 4.4, -0.5, 2.8, 0.55, 3.1, 'trans'), b(0, 3.2, 3, 0.8, 0.4, 3, 'white'), b(0, 5.6, 1.2, 1.8, 0.35, 0.4, 'yellow'), b(0, 5.4, -3.6, 2.8, 0.35, 0.6, 'azure'), ...axle([4, -4], 3.1, 1.5, 0.8)] },
+    { id: 'lemans', name: "Prototype d'endurance", icon: '🏎️', parts: [b(0, 1.7, 0, 3.2, 0.8, 8, 'white'), e(0, 2.6, 0.5, 1.4, 1.1, 2.4, 'black'), b(0, 3, -4, 0.3, 1.4, 3, 'blue'), b(0, 3.6, -7.5, 3.2, 0.35, 0.8, 'blue'), b(0, 2.4, 3.5, 3.25, 0.4, 2, 'blue'), b(0, 0.8, 8, 3.2, 0.3, 0.5, 'black'), ...axle([5.2, -5], 3.3, 1.3, 0.8)] },
+    { id: 'dragster', name: 'Dragster', icon: '🔥', parts: [b(0, 1.5, 2, 0.8, 0.45, 8, 'red'), b(0, 1.3, 10, 0.6, 0.35, 1.2, 'red'), b(0, 3.2, -2.5, 1.2, 1.2, 1.4, 'dgray'), b(0, 4.8, -2.5, 0.7, 0.5, 0.7, 'lgray'), b(0, 5.6, -6.5, 3, 0.35, 1, 'red'), ...sd((s) => b(s * 1.5, 4, -6, 0.3, 1.6, 0.3, 'dgray')), e(0, 3, -4.5, 0.8, 0.8, 0.8, 'white'), ...axle([-5], 2.8, 2.4, 1.2), ...axle([9], 1.6, 0.8, 0.4)] },
+    { id: 'kart', name: 'Kart', icon: '🏁', mult: [1.4, 2, 2.6, 3.2], parts: [b(0, 1, 0, 1.8, 0.3, 3, 'dgray'), b(0, 1.6, 0.6, 1.4, 0.5, 2.2, 'lime'), b(0, 2.2, -1, 0.8, 0.8, 0.8, 'black'), e(0, 3.6, -0.9, 0.7, 0.7, 0.7, 'red'), b(0, 2.6, 1.2, 0.6, 0.3, 0.3, 'dgray'), ...axle([2.2, -2], 2, 0.8, 0.5)] },
+  ]),
+  ...G('Chantier et ferme', [
+    { id: 'loader', name: 'Chargeuse', icon: '🚜', parts: [b(0, 3.6, -1.5, 2.6, 1.6, 4, 'yellow'), b(0, 6.4, -1, 2, 1.4, 1.8, 'trans'), b(0, 8, -1, 2.3, 0.35, 2.2, 'yellow'), ...sd((s) => b(s * 1.6, 4, 4, 0.4, 0.5, 2.5, 'yellow')), b(0, 2.6, 6.8, 3.6, 1.4, 1, 'dgray'), ...axle([2.5, -4], 3.4, 1.9, 0.9)] },
+    { id: 'roller', name: 'Rouleau compresseur', icon: '🛞', parts: [cy(0, 1.8, 4, 2.8, 1.8, 1.8, 'lgray', { axis: 'x' }), b(0, 3.4, 4, 3, 0.4, 2, 'yellow'), b(0, 3.6, -1.5, 2.4, 1.6, 3, 'yellow'), b(0, 6.4, -1.5, 1.8, 1.2, 1.6, 'trans'), b(0, 7.8, -1.5, 2.2, 0.35, 2, 'yellow'), ...axle([-2.5], 2.8, 1.6, 0.6)] },
+    { id: 'mixer', name: 'Bétonnière', icon: '🚛', parts: [b(0, 1.6, 0, 2.6, 0.45, 9, 'dgray'), b(0, 3.2, 7, 3, 2, 2, 'white'), glass(4, 8.9, 2.6, 0.7), e(0, 5, -2, 2.4, 2.4, 4.2, 'orange'), b(0, 5, -2, 2.45, 0.5, 4.25, 'white'), cy(0, 6.4, -6.3, 0.7, 0.7, 0.6, 'dgray', { axis: 'z' }), ...axle([7, -3, -6.3], 3.1, 1.5, 0.8)] },
+    { id: 'forklift', name: 'Chariot élévateur', icon: '📦', mult: [1, 1.4, 1.9, 2.4], parts: [b(0, 2.6, -0.5, 1.8, 1.2, 2.6, 'orange'), b(0, 1.8, -3, 1.8, 1, 0.6, 'dgray'), ...sd((s) => b(s * 1.6, 5.2, 0.5, 0.2, 1.6, 0.2, 'black')), b(0, 6.8, -0.5, 1.8, 0.2, 1.4, 'black'), b(0, 4, 2.6, 1.6, 4, 0.3, 'dgray'), ...sd((s) => b(s * 0.8, 0.6, 4, 0.3, 0.25, 1.4, 'dgray')), b(0, 1.6, 4.4, 1.4, 0.8, 1, 'brown'), ...axle([1.4, -2], 1.9, 1, 0.5)] },
+    { id: 'towercrane', name: 'Grue à tour', icon: '🏗️', mult: [0.5, 0.7, 0.9, 1.2], parts: [b(0, 1, 0, 3, 1, 3, 'lgray'), b(0, 13, 0, 1, 12, 1, 'yellow'), b(4, 25.3, 0, 11, 0.6, 0.7, 'yellow'), b(-6, 25.3, 0, 4, 0.6, 0.7, 'yellow'), b(-8.5, 24, 0, 1.5, 1.2, 1.2, 'lgray'), b(1.5, 24, 0, 1.2, 1, 1.2, 'trans'), b(0, 27.5, 0, 0.4, 1.6, 0.4, 'yellow'), b(12, 20, 0, 0.2, 4.8, 0.2, 'black'), b(12, 14.7, 0, 0.8, 0.5, 0.8, 'red')] },
+    { id: 'farm', name: 'Grange', icon: '🐄', base: true, baseColors: ['green', 'lime', 'tan'], mult: [0.7, 1, 1.3, 1.6], parts: [b(0, 4, 0, 5, 4, 6, 'red'), { shape: 'wedge', x: 0, y: 10, z: 0, sx: 5.6, sy: 2, sz: 6.6, color: 'dgray', axis: 'z' }, b(0, 3, 5.9, 2.4, 3, 0.4, 'white'), b(0, 3, 6.1, 2, 2.6, 0.4, 'brown'), b(0, 7, 5.9, 1, 0.8, 0.4, 'white'), cy(-8, 6, 0, 2, 6, 2, 'lgray'), co(-8, 13, 0, 2.2, 1, 2.2, 'dgray')] },
+  ]),
+  ...G('Bâtiments', [
+    { id: 'modernhouse', name: 'Maison moderne', icon: '🏡', base: true, mult: [0.6, 0.85, 1.1, 1.4], parts: [b(0, 3, 0, 6, 3, 4.5, 'white'), b(2, 8, -1, 3.5, 2, 3.5, 'dgray'), b(-2, 3, 4.4, 2.5, 1.8, 0.4, 'trans'), b(2.5, 2.2, 4.4, 1, 2.2, 0.4, 'brown'), b(2, 8, 2.4, 3, 1.2, 0.4, 'trans'), b(0, 6.3, 0, 6.3, 0.3, 4.8, 'lgray'), b(-4.5, 6.8, 2, 1.2, 0.4, 1.2, 'green')] },
+    { id: 'cafe', name: 'Café', icon: '☕', base: true, baseColors: ['lgray', 'tan', 'dgray'], mult: [0.6, 0.85, 1.1, 1.4], parts: [b(0, 4, 0, 5, 4, 4, 'tan'), b(0, 2.6, 3.9, 3.8, 1.6, 0.4, 'trans'), b(3.5, 2.2, 3.9, 0.8, 2.2, 0.4, 'brown'), b(0, 4.9, 4.6, 5, 0.35, 1, 'red'), b(0, 6.8, 4.1, 2.5, 0.7, 0.3, 'yellow'), b(0, 8.4, 0, 5.4, 0.45, 4.4, 'brown'), b(-2, 6.4, 3.9, 1.2, 1, 0.4, 'trans'), b(2, 6.4, 3.9, 1.2, 1, 0.4, 'trans')] },
+    { id: 'firestation', name: 'Caserne de pompiers', icon: '🚒', base: true, baseColors: ['dgray', 'lgray'], mult: [0.5, 0.7, 0.9, 1.2], parts: [b(0, 5, 0, 7, 5, 5, 'red'), b(-3, 3, 4.9, 2.4, 3, 0.4, 'lgray'), b(3, 3, 4.9, 2.4, 3, 0.4, 'lgray'), b(-5.5, 9, -2.5, 1.6, 9, 1.6, 'red'), b(0, 10.3, 0, 7.3, 0.4, 5.3, 'dgray'), b(0, 8, 5, 4, 0.8, 0.4, 'white'), b(-5.5, 18.4, -2.5, 1.8, 0.5, 1.8, 'dgray')] },
+    { id: 'policestation', name: 'Commissariat', icon: '🚔', base: true, baseColors: ['dgray', 'lgray'], mult: [0.5, 0.7, 0.9, 1.2], parts: [b(0, 4.5, 0, 7, 4.5, 5, 'white'), b(0, 6, 0, 7.05, 0.5, 5.05, 'blue'), b(0, 2, 4.9, 1.4, 2, 0.4, 'trans'), ...sd((s) => b(s * 4.2, 3, 4.9, 1.6, 1.2, 0.4, 'trans')), ...sd((s) => b(s * 4.2, 7.6, 4.9, 1.6, 0.8, 0.4, 'trans')), b(0, 9.3, 0, 7.3, 0.4, 5.3, 'dgray'), b(5, 11.5, -3, 0.25, 2, 0.25, 'lgray'), b(0, 1, 6, 2.5, 0.4, 1, 'lgray')] },
+    { id: 'skyscraper', name: 'Gratte-ciel', icon: '🏙️', base: true, baseColors: ['dgray', 'lgray'], mult: [0.45, 0.6, 0.8, 1], parts: [b(0, 16, 0, 4, 16, 4, 'azure'), ...Array.from({ length: 10 }, (_, i) => b(0, 1.6 + i * 3.2, 0, 4.05, 0.4, 4.05, 'lgray')), b(0, 33, 0, 2.5, 1, 2.5, 'lgray'), co(0, 36, 0, 0.6, 2.5, 0.6, 'lgray'), b(0, 1.6, 4, 1.4, 1.6, 0.4, 'trans')] },
+    { id: 'treehouse', name: 'Cabane dans l’arbre', icon: '🌳', base: true, parts: [cy(0, 7, 0, 1.6, 7, 1.6, 'brown'), e(0, 16, 0, 6, 4, 6, 'green'), b(0, 10.5, 1.5, 3.4, 2, 3, 'tan'), { shape: 'wedge', x: 0, y: 13.6, z: 1.5, sx: 3.8, sy: 1.4, sz: 3.6, color: 'red' }, b(0, 10.4, 4.5, 0.8, 1.2, 0.3, 'brown'), b(0, 4.5, 4.4, 0.7, 4.5, 0.3, 'brown'), e(3, 14, 4, 2.5, 2, 2.5, 'dgreen')] },
+    { id: 'windmill', name: 'Moulin à vent', icon: '🌬️', base: true, mult: [0.6, 0.85, 1.1, 1.4], parts: [cy(0, 6, 0, 3, 6, 3, 'white'), co(0, 14, 0, 3.4, 2, 3.4, 'red'), b(0, 9.5, 3.6, 7, 0.6, 0.4, 'brown'), b(0, 9.5, 3.6, 0.6, 7, 0.4, 'brown'), cy(0, 9.5, 3.4, 0.8, 0.8, 0.5, 'dgray', { axis: 'z' }), b(0, 1.6, 2.8, 0.9, 1.6, 0.4, 'brown'), b(0, 6, 2.8, 0.7, 0.7, 0.4, 'azure')] },
+    { id: 'eiffel', name: 'Tour Eiffel', icon: '🗼', mult: [0.5, 0.7, 0.9, 1.2], base: true, baseColors: ['tan', 'lgray', 'green'], parts: [co(0, 14, 0, 6, 14, 6, 'brown'), e(0, 0, 0, 4, 5, 8, null, { op: 'sub' }), e(0, 0, 0, 8, 5, 4, null, { op: 'sub' }), b(0, 6.5, 0, 4.6, 0.5, 4.6, 'brown'), b(0, 13.5, 0, 2.8, 0.5, 2.8, 'brown'), cy(0, 29, 0, 0.3, 1.5, 0.3, 'lgray')] },
+    { id: 'clocktower', name: "Tour de l'horloge", icon: '🕰️', mult: [0.5, 0.7, 0.9, 1.2], base: true, baseColors: ['lgray', 'tan', 'green'], parts: [b(0, 10, 0, 2.5, 10, 2.5, 'tan'), b(0, 16, 0, 2.7, 1.4, 2.7, 'white'), ...sd((s) => b(0, 16, s * 2.7, 0.3, 0.9, 0.2, 'black')), co(0, 23, 0, 2.8, 3, 2.8, 'dgreen'), cy(0, 27, 0, 0.3, 1.2, 0.3, 'yellow'), b(0, 1.6, 2.5, 0.9, 1.6, 0.3, 'brown')] },
+  ]),
+  ...G('Espace', [
+    { id: 'shuttle', name: 'Navette spatiale', icon: '🛰️', parts: [cy(0, 3, 0, 1.8, 1.8, 6, 'white', { axis: 'z' }), co(0, 3, 7.5, 1.8, 1.8, 1.6, 'white', { axis: 'z' }), b(0, 1.6, 0, 1.6, 0.45, 6, 'black'), b(0, 1.8, -3, 5.5, 0.4, 2.5, 'white'), b(0, 1.8, 0, 3.5, 0.4, 2, 'white'), b(0, 6, -5, 0.35, 2.5, 1.5, 'white'), ...sd((s) => cy(s * 0.9, 3, -6.5, 0.7, 0.7, 0.6, 'dgray', { axis: 'z' })), b(0, 4.3, 5, 1.2, 0.45, 0.8, 'black')] },
+    { id: 'rover', name: 'Rover martien', icon: '🤖', parts: [b(0, 4, 0, 3, 0.8, 4, 'white'), b(0, 5.2, -1, 3.4, 0.35, 3, 'dblue'), cy(1.5, 6.6, 2, 0.3, 1.8, 0.3, 'lgray'), b(1.5, 8.6, 2, 0.8, 0.5, 0.5, 'dgray'), b(-1.5, 4, 4.6, 0.3, 0.3, 1.2, 'lgray'), ...axle([3.5, 0, -3.5], 3.6, 1.2, 0.7)] },
+    { id: 'starfighter', name: 'Chasseur spatial', icon: '🚀', parts: [b(0, 3, 0, 1.2, 1, 7, 'lgray'), co(0, 3, 8.5, 1.2, 1, 1.5, 'lgray', { axis: 'z' }), e(0, 4, 2, 0.9, 0.8, 1.6, 'trans'), b(0, 3, -3, 6, 0.4, 2.5, 'lgray'), ...sd((s) => b(s * 4, 3, -3, 1.6, 0.45, 2.55, 'red')), ...sd((s) => cy(s * 2, 3, -6, 0.8, 0.8, 1.5, 'dgray', { axis: 'z' })), ...sd((s) => cy(s * 2, 3, -7.6, 0.6, 0.6, 0.3, 'transred', { axis: 'z' })), ...sd((s) => b(s * 6, 3, -1, 0.3, 0.3, 3, 'dgray'))] },
+    { id: 'mecha', name: 'Robot géant', icon: '🦾', mult: [0.7, 1, 1.3, 1.6], parts: [...sd((s) => b(s * 1.8, 4, 0, 1.1, 4, 1.2, 'lgray')), ...sd((s) => b(s * 1.8, 0.6, 0.5, 1.4, 0.6, 2, 'dgray')), b(0, 10.5, 0, 3, 2.5, 2, 'blue'), b(0, 10.5, 1.9, 1.6, 1, 0.4, 'yellow'), b(0, 14, 0, 1.2, 1, 1.2, 'white'), b(0, 14.2, 1.1, 0.9, 0.3, 0.3, 'transred'), ...sd((s) => b(s * 4, 10, 0, 0.9, 3, 0.9, 'lgray')), ...sd((s) => b(s * 4, 12.6, 0, 1.4, 0.9, 1.4, 'blue')), ...sd((s) => b(s * 4, 6.6, 0, 1.1, 0.8, 1.1, 'dgray'))] },
+  ]),
+  ...G('Mer et air', [
+    { id: 'pirate', name: 'Bateau pirate', icon: '🏴‍☠️', mult: [0.6, 0.85, 1.1, 1.4], parts: [e(0, 3, 0, 3.4, 3, 9, 'brown'), b(0, 6.6, 0, 5, 2, 12, null, { op: 'sub' }), b(0, 5.6, -6.2, 2.6, 1.4, 2, 'brown'), cy(0, 10, 2, 0.35, 6, 0.35, 'brown'), cy(0, 9, -3, 0.35, 5, 0.35, 'brown'), b(0, 10, 2, 3, 3, 0.3, 'white'), b(0, 9, -3, 2.6, 2.6, 0.3, 'white'), b(0, 16.5, 2, 0.8, 0.5, 0.2, 'black'), b(0, 4, 9.4, 0.3, 0.3, 2, 'brown')] },
+    { id: 'submarine', name: 'Sous-marin', icon: '🟡', parts: [e(0, 3, 0, 2.2, 2.2, 7, 'yellow'), b(0, 5.6, 1, 1, 1.2, 2, 'yellow'), cy(0, 7.6, 1.5, 0.25, 1, 0.25, 'dgray'), b(0, 3, -7.4, 2, 0.3, 0.3, 'dgray'), b(0, 3, -7.4, 0.3, 2, 0.3, 'dgray'), b(0, 3, -6, 3, 0.3, 0.8, 'yellow'), ...sd((s) => e(s * 2, 3.2, 2, 0.4, 0.6, 0.6, 'azure')), ...sd((s) => e(s * 2, 3.2, -1, 0.4, 0.6, 0.6, 'azure'))] },
+    { id: 'airliner', name: 'Avion de ligne', icon: '✈️', parts: [cy(0, 3, 0, 1.6, 1.6, 9, 'white', { axis: 'z' }), e(0, 3, 9, 1.6, 1.6, 1.6, 'white'), co(0, 3.4, -10.5, 1.4, 1.4, 1.6, 'white', { axis: 'z', yaw: 180 }), b(0, 2.6, 0, 9, 0.4, 2, 'white'), ...sd((s) => cy(s * 4, 1.8, 1, 0.6, 0.6, 1.3, 'lgray', { axis: 'z' })), b(0, 6, -9.5, 0.35, 2.6, 1.4, 'blue'), b(0, 3.6, -9.8, 3.5, 0.35, 1, 'white'), b(0, 3.6, 0, 1.65, 0.3, 7, 'azure'), b(0, 0.7, 6, 0.3, 0.7, 0.3, 'dgray'), ...sd((s) => b(s * 1.5, 0.7, -1, 0.3, 0.7, 0.3, 'dgray'))] },
+    { id: 'balloon', name: 'Montgolfière', icon: '🎈', parts: [e(0, 12, 0, 5, 6, 5, 'red'), e(0, 12, 0, 5.05, 6.05, 1.2, 'yellow'), e(0, 12, 0, 1.2, 6.05, 5.05, 'yellow'), b(0, 1.5, 0, 1.6, 1.5, 1.6, 'brown'), ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, c]) => b(a * 1.3, 4.5, c * 1.3, 0.25, 1.6, 0.25, 'dgray')), b(0, 4, 0, 0.6, 0.4, 0.6, 'dgray')] },
+  ]),
+  ...G('Trains', [
+    { id: 'steamtrain', name: 'Locomotive à vapeur', icon: '🚂', parts: [cy(0, 4, 2, 1.8, 1.8, 4.5, 'black', { axis: 'z' }), cy(0, 7, 5.5, 0.6, 1.2, 0.6, 'black'), e(0, 6, 2, 0.6, 0.6, 0.6, 'yellow'), b(0, 4.8, -4, 2.4, 2.6, 2, 'red'), b(0, 7.6, -4, 2.7, 0.4, 2.4, 'black'), b(0, 5.6, -4, 2.45, 0.6, 1.5, 'trans'), b(0, 1.6, 0, 2.2, 0.5, 7, 'red'), b(0, 1.6, 7.2, 2.5, 0.4, 0.4, 'red'), b(0, 0.8, 7, 1.8, 0.5, 0.6, 'dgray'), ...axle([4, 1, -2.5], 2.3, 1.2, 0.5)] },
+    { id: 'tgv', name: 'Train à grande vitesse', icon: '🚄', parts: [b(0, 3, -3, 2.4, 2.2, 8, 'white'), e(0, 3, 5, 2.4, 2.2, 5, 'white'), b(0, 2.4, 0, 2.45, 0.4, 13, 'blue'), b(0, 3.8, -3, 2.45, 0.5, 7.5, 'black'), e(0, 4, 7, 1.8, 1, 2.2, 'black'), b(0, 6, -6, 0.3, 0.6, 1, 'dgray'), ...axle([6, -8], 2, 0.9, 0.4)] },
+  ]),
+  ...G('Animaux et créatures', [
+    { id: 'dragon', name: 'Dragon', icon: '🐉', parts: [e(0, 6, 0, 3, 3, 5, 'red'), e(0, 5, 1, 2.2, 2.2, 4, 'yellow'), e(0, 6.5, 0, 3, 3, 5, 'red'), e(0, 9.5, 4.5, 1.4, 3, 1.4, 'red'), e(0, 12, 6.5, 1.6, 1.4, 2.4, 'red'), ...sd((s) => e(s * 1, 12.6, 7.6, 0.4, 0.4, 0.4, 'yellow')), ...sd((s) => co(s * 0.8, 14, 5.6, 0.4, 1, 0.4, 'white')), ...sd((s) => b(s * 5.5, 9.5, -0.5, 3.5, 0.4, 3, 'dred')), co(0, 5, -8, 1.4, 1.2, 4, 'red', { axis: 'z', yaw: 180 }), ...[2.5, -2.5].flatMap((z) => sd((s) => cy(s * 2, 2, z, 1, 2, 1, 'red')))] },
+    { id: 'trex', name: 'Tyrannosaure', icon: '🦖', parts: [e(0, 9, 0, 2.8, 3, 4.5, 'green'), b(0, 13, 5, 1.6, 1.4, 2.4, 'green'), b(0, 11.6, 5.6, 1.4, 0.5, 2, 'dgreen'), b(0, 12.3, 7.4, 1.3, 0.35, 0.5, 'white'), ...sd((s) => e(s * 1.1, 13.8, 6, 0.35, 0.35, 0.35, 'yellow')), ...sd((s) => b(s * 1.8, 4, -1, 1, 4, 1.4, 'green')), ...sd((s) => b(s * 1.8, 0.6, 0.5, 1.2, 0.6, 2, 'dgreen')), ...sd((s) => b(s * 1.8, 9, 4, 0.4, 0.4, 1.2, 'green')), co(0, 8, -8, 1.8, 1.6, 5, 'green', { axis: 'z', yaw: 180 })] },
+    { id: 'giraffe', name: 'Girafe', icon: '🦒', parts: [e(0, 8, 0, 2, 2, 3.5, 'yellow'), ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, c]) => b(a * 1.2, 3.5, c * 2.2, 0.5, 3.5, 0.5, 'yellow')), b(0, 12.5, 3, 0.8, 4, 0.8, 'yellow'), b(0, 17, 3.8, 0.9, 0.9, 1.6, 'yellow'), e(1.6, 8.5, 1, 0.7, 0.7, 0.7, 'brown'), e(-1.7, 8, -1, 0.7, 0.7, 0.7, 'brown'), e(0, 10, -1.5, 0.7, 0.6, 0.7, 'brown'), e(0.6, 12, 3.7, 0.5, 0.6, 0.4, 'brown'), ...sd((s) => cy(s * 0.4, 18.3, 3.4, 0.25, 0.6, 0.25, 'brown')), ...sd((s) => e(s * 0.8, 17.4, 4.6, 0.25, 0.25, 0.25, 'black'))] },
+    { id: 'elephant', name: 'Éléphant', icon: '🐘', parts: [e(0, 6, 0, 3.6, 3.2, 4.5, 'lgray'), ...[2.5, -2.5].flatMap((z) => sd((s) => cy(s * 1.8, 2, z, 1.1, 2, 1.1, 'lgray'))), e(0, 8, 4.8, 2.4, 2.4, 2, 'lgray'), ...sd((s) => b(s * 3, 8.2, 4.2, 1.4, 1.8, 0.35, 'lgray')), cy(0, 4.5, 6.8, 0.6, 2.5, 0.6, 'lgray'), ...sd((s) => co(s * 1, 5.5, 6.6, 0.3, 0.3, 1, 'white', { axis: 'z' })), ...sd((s) => e(s * 1.1, 9, 6.6, 0.3, 0.3, 0.3, 'black'))] },
+    { id: 'shark', name: 'Requin', icon: '🦈', parts: [cy(0, 1, 0, 0.6, 1, 0.6, 'black'), e(0, 4, 0, 2, 2, 7, 'lgray'), e(0, 3.4, 0.5, 1.7, 1.4, 6, 'white'), e(0, 4.3, 0, 2, 1.8, 7, 'lgray'), co(0, 7, -0.5, 0.4, 1.6, 1.6, 'lgray'), b(0, 4.5, -7.5, 0.35, 2.4, 0.8, 'lgray'), b(0, 3, 2, 3.6, 0.35, 1, 'lgray'), ...sd((s) => e(s * 1.3, 4.8, 5, 0.3, 0.3, 0.3, 'black')), b(0, 3.2, 5.8, 0.9, 0.3, 0.6, 'dred')] },
+  ]),
+);

@@ -199,11 +199,14 @@ export function plan(model, size, inv, opts = {}) {
 // meilleure taille réalisable pour un modèle
 export function bestPlan(model, inv, opts = {}) {
   const sizes = model.sizes || [''];
+  const have = invTotal(inv);
   let best = null;
   for (let s = 0; s < sizes.length; s++) {
     const p = plan(model, s, inv, opts);
     if (!best || p.score >= 0.97 || p.score > best.score + 0.05) best = p;
+    else if (p.score < 0.9) break; // ça se dégrade : les tailles au-dessus seront pires
     if (p.score < 0.6 && s > 0) break;
+    if (s > 0 && p.total > have * 1.15) break; // plus de pièces qu'on n'en possède : inutile d'essayer plus grand
   }
   return best;
 }

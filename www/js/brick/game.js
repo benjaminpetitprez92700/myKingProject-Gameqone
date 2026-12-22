@@ -9,6 +9,8 @@ import { setKey, testKey } from '../english/ai.js';
 import { loadCatalog, frName, catIcon, catName } from './catalog.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const KIT_CATS = ['Ville', 'Course', 'Chantier et ferme', 'Bâtiments', 'Espace', 'Mer et air', 'Trains', 'Animaux et créatures'];
+const KIT_ICON = { Ville: '🚓', Course: '🏎️', 'Chantier et ferme': '🚜', Bâtiments: '🏙️', Espace: '🚀', 'Mer et air': '⛵', Trains: '🚂', 'Animaux et créatures': '🐉', 'Sculptures 3D': '🗿', 'Petits modèles': '🧱' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const dot = (c) => `<i class="bk-dot" style="--c:${COLORS[c]?.hex || '#888'}"></i>`;
 
@@ -55,6 +57,7 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
       <button class="bk-big" data-go="scan"><b>📸 Scanner mes pièces</b><small>Une ou plusieurs photos du tas, Claude compte les pièces</small></button>
       <button class="bk-big" data-go="inv"><b>🧰 Mon inventaire</b><small>${n ? `${n} pièces · corriger ou ajouter à la main` : 'Vide pour l\'instant'}</small></button>
       <button class="bk-big hot" data-go="ideas" ${n ? '' : 'disabled'}><b>💡 Idées de constructions</b><small>${MODELS.length} modèles adaptés à tes pièces</small></button>
+      <button class="bk-big" data-go="catalog"><b>📚 Catalogue de kits</b><small>Sans tes pièces : choisis un modèle (jusqu'à plusieurs milliers de pièces), je te dis quelles pièces trouver</small></button>
       ${n ? '' : '<button class="btn ghost bk-demo" data-a="demo">🧪 Essayer avec une boîte exemple</button>'}
       <div class="bk-how"><b>Comment ça marche ?</b><p>1. 📸 Étale tes briques et prends-les en photo (plusieurs photos si le tas est gros).</p><p>2. 🧰 Vérifie la liste trouvée et corrige si besoin.</p><p>3. 💡 Choisis une construction : je t'indique les pièces à rassembler…</p><p>4. 🛠️ …puis le livret te guide étape par étape en 3D.</p></div>`;
     root.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { fx?.tap?.(); go(b.dataset.go); }));
@@ -242,14 +245,20 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
   };
 
   // ---------- idées ----------
-  const opts = () => ({ text: d.text || name });
+  // briques hautes ou plaques fines (pièces City) : automatique selon l'inventaire, ou choisi à la main
+  const platesHeavy = (inv) => { let pl = 0, br = 0; for (const [k, n] of Object.entries(inv)) { const T = TYPES[unkey(k).t]; if (!T) continue; if (T.h >= 3) br += n * T.w * T.d * 3; else pl += n * T.w * T.d; } return pl > br; };
+  const usePlates = () => d.mode === 'plate' || (d.mode !== 'brick' && platesHeavy(avail()));
+  const opts = () => ({ text: d.text || name, plates: usePlates() });
+  const modeSeg = () => `<div class="bk-seg bk-mode"><button data-md="brick" class="${usePlates() ? '' : 'on'}">🧱 Briques classiques</button><button data-md="plate" class="${usePlates() ? 'on' : ''}">▭ Plaques (City)</button></div>`;
+  const bindMode = (redo) => root.querySelectorAll('[data-md]').forEach((b) => (b.onclick = () => { d.mode = b.dataset.md; save(); ideasCache = null; fx?.tap?.(); redo(); }));
+  const catSize = (m) => Math.min(2, m.sizes.length - 1);
   V.ideas = async () => {
     setTitle('Idées de constructions');
     if (!invTotal(d.inv)) { root.innerHTML = '<p class="muted">Ton inventaire est vide : scanne tes pièces d\'abord.</p><button class="btn primary bk-wide" data-a="scan">📸 Scanner mes pièces</button>'; root.querySelector('[data-a]').onclick = () => go('scan'); return; }
     root.innerHTML = '<div class="bk-wait"><div class="bk-spin"></div><p>Je cherche ce que tu peux construire…</p></div>';
     if (!ideasCache) {
       const out = [];
-      const A = avail(); for (const m of MODELS) { out.push(bestPlan(m, A, opts())); await sleep(0); }
+      const A = avail(), o = opts(), info = root.querySelector('.bk-wait p'); let i = 0; for (const m of MODELS) { out.push(bestPlan(m, A, o)); if (info) info.textContent = `Je cherche ce que tu peux construire… ${++i} / ${MODELS.length}`; await sleep(0); }
       ideasCache = out.sort((a, b) => b.score - a.score || b.total - a.total);
     }
     if (stack[stack.length - 1]?.[0] !== 'ideas') return;
@@ -262,11 +271,13 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
         ${p.stat.miss ? `<span class="bk-tag bk-miss">⚠️ ${p.stat.miss} pièce${p.stat.miss > 1 ? 's' : ''} manquante${p.stat.miss > 1 ? 's' : ''}</span>` : p.stat.color || p.stat.sub ? '<span class="bk-tag adapt">🎨 Adaptée à tes pièces</span>' : '<span class="bk-tag ok">✅ Tu as tout</span>'}
         ${d.built.includes(p.model.id) ? '<span class="bk-tag done">🏆 Déjà construite</span>' : ''}</div></button>`;
     root.innerHTML = `${nRes ? `<p class="bk-note">🔒 ${nRes} pièce${nRes > 1 ? 's sont réservées' : ' est réservée'} (constructions montées ou mises de côté) : les idées n'utilisent que tes pièces disponibles. <a href="#" data-a="inv">Gérer</a></p>` : ''}
-      ${kits.length ? `<h4>🚜 Véhicules et engins <small>${kits.length}</small></h4><p class="muted small">Formule 1, supercar, police, pompiers, tracteur, moissonneuse, pelleteuse, bulldozer, grue… inspirés des grandes gammes de boîtes. Ouvre-en un pour voir la liste des pièces de la version d'origine.</p><div class="bk-ideas">${kits.map(card).join('')}</div>` : ''}
+      <p class="muted small">Construction en ${usePlates() ? '<b>plaques</b> (idéal pour les pièces City)' : '<b>briques classiques</b>'} — change-le ici :</p>${modeSeg()}
+      ${KIT_CATS.map((c) => { const l = kits.filter((q) => q.model.cat === c); return l.length ? `<h4>${KIT_ICON[c] || '🧩'} ${c} <small>${l.length}</small></h4><div class="bk-ideas">${l.map(card).join('')}</div>` : ''; }).join('')}
       ${can.length ? `<h4>🛠️ Tu peux les construire <small>${can.length}</small></h4><div class="bk-ideas">${can.map(card).join('')}</div>` : ''}
       ${big.length ? `<h4>🗿 Grandes sculptures 3D <small>${big.length}</small></h4><p class="muted small">Des modèles en volume, de 30 à plus de 800 pièces : choisis la taille selon ta collection (plus il y a de pièces, plus c'est grand et détaillé).</p><div class="bk-ideas">${big.map(card).join('')}</div>` : ''}
       ${near.length ? `<h4>🧩 Il te manque quelques pièces <small>${near.length}</small></h4><p class="muted small">Tu peux les construire quand même en remplaçant les pièces manquantes par ce que tu as.</p><div class="bk-ideas">${near.map(card).join('')}</div>` : ''}`;
     root.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { fx?.tap?.(); go('model', b.dataset.m); }));
+    bindMode(() => V.ideas());
     const gi = root.querySelector('[data-a="inv"]'); if (gi) gi.onclick = (e) => { e.preventDefault(); go('inv'); };
     // vignettes 3D, une à une pour ne pas bloquer l'écran
     for (const p of ideasCache) {
@@ -277,29 +288,56 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
     }
   };
 
+  // ---------- catalogue de kits : sans tes pièces, on te dit quoi trouver ----------
+  const thumbs = {};
+  V.catalog = async () => {
+    setTitle('Catalogue de kits');
+    const groups = [...KIT_CATS.map((c) => [c, MODELS.filter((m) => m.kit && m.cat === c)]), ['Sculptures 3D', MODELS.filter((m) => m.sculpt && !m.kit)], ['Petits modèles', MODELS.filter((m) => !m.sculpt)]];
+    root.innerHTML = `<p class="muted small">Choisis un modèle et une taille (jusqu'à « Expert », plusieurs milliers de pièces) : je te donne la liste exacte des pièces à trouver et le livret de montage, sans tenir compte de ton inventaire.</p>${modeSeg()}
+      ${groups.map(([c, l]) => (l.length ? `<h4>${KIT_ICON[c] || '🧩'} ${c} <small>${l.length}</small></h4><div class="bk-ideas">${l.map((m) => `<button class="bk-idea" data-c="${m.id}"><div class="bk-thumb" data-th="${m.id}"></div><div class="bk-iinfo"><b>${m.icon} ${esc(m.name)}</b><small>${m.sizes.length} taille${m.sizes.length > 1 ? 's' : ''} : ${esc(m.sizes[0] || '')}${m.sizes.length > 1 ? ' → ' + esc(m.sizes[m.sizes.length - 1]) : ''}</small></div></button>`).join('')}</div>` : '')).join('')}`;
+    bindMode(() => V.catalog());
+    root.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { fx?.tap?.(); go('model', { id: b.dataset.c, cat: true }); }));
+    for (const [, l] of groups) for (const m of l) {
+      await sleep(16);
+      if (stack[stack.length - 1]?.[0] !== 'catalog') return;
+      const el = root.querySelector(`[data-th="${m.id}"]`); if (!el) return;
+      const tk = m.id + (usePlates() ? 'p' : 'b');
+      thumbs[tk] = thumbs[tk] || planThumb(plan(m, catSize(m), FULL, opts()));
+      el.style.backgroundImage = `url(${thumbs[tk]})`;
+    }
+  };
+
   // ---------- fiche d'un modèle ----------
-  V.model = (id) => {
+  V.model = (arg) => {
+    const id = arg?.id || arg, cm = !!arg?.cat; // cm : mode catalogue (sans tes pièces)
     const m = MODELS.find((x) => x.id === id);
-    let p = ideasCache?.find((q) => q.model.id === id) || bestPlan(m, avail(), opts());
+    const src = () => (cm ? FULL : avail());
+    let p = cm ? plan(m, catSize(m), FULL, opts()) : ideasCache?.find((q) => q.model.id === id) || bestPlan(m, avail(), opts());
     setTitle(`${m.icon} ${m.name}`);
     const draw = () => {
       stopViewer();
       const missN = p.stat.miss;
+      const A = avail(), have = cm ? p.need.reduce((a, q) => a + Math.min(q.n, A[key(q.t, q.c)] || 0), 0) : 0;
       root.innerHTML = `<div class="bk-view"><canvas></canvas><span class="bk-hint">👆 Tourne la maquette avec le doigt</span></div>
+        ${m.sculpt ? modeSeg() : ''}
         ${m.sizes.length > 1 ? `<div class="bk-seg">${m.sizes.map((s, i) => `<button data-s="${i}" class="${i === p.size ? 'on' : ''}">${esc(s)}</button>`).join('')}</div>` : ''}
         ${m.needsText ? `<div class="bk-row2"><input class="bk-input" maxlength="10" value="${esc(cleanName(d.text || name))}"><button class="btn ghost bk-sm" data-a="txt">OK</button></div>` : ''}
         <div class="bk-facts"><span>🧩 <b>${p.total}</b> pièces</span><span>📖 <b>${p.steps.length}</b> étapes</span><span>🎨 ${Object.values(p.colors).filter((c, i, a) => a.indexOf(c) === i).map(dot).join('')}</span></div>
+        ${cm ? `<p class="bk-note">📚 <b>Mode catalogue</b> : version d'origine, sans tenir compte de tes pièces. Il faut <b>${p.total} pièces</b> (${p.need.length} sortes) ; tu en as déjà <b>${have}</b> (${Math.round((have / p.total) * 100)} %).</p>
+        <button class="btn primary bk-wide" data-a="orig">📋 Liste des pièces à trouver</button>
+        <button class="btn ghost bk-wide" data-a="build">📖 Voir le livret de montage</button>` : `
         ${p.stat.color ? `<p class="bk-note">🎨 ${p.stat.color} pièce${p.stat.color > 1 ? 's' : ''} d'une autre couleur que prévu (tu n'as pas la bonne couleur).</p>` : ''}
         ${p.stat.sub ? `<p class="bk-note">🔁 ${p.stat.sub} pièce${p.stat.sub > 1 ? 's' : ''} remplacée${p.stat.sub > 1 ? 's' : ''} par un équivalent que tu as (ex. 3 plaques à la place d'une brique).</p>` : ''}
         ${missN ? `<p class="bk-note bk-miss">⚠️ Il te manque ${missN} pièce${missN > 1 ? 's' : ''} (en rouge dans la liste). Remplace-les par ce que tu trouves, ou essaie une autre taille.</p>` : '<p class="bk-note ok">✅ Tu as toutes les pièces nécessaires !</p>'}
         <button class="btn primary bk-wide" data-a="gather">🧺 Rassembler les pièces</button>
         <button class="btn ghost bk-wide" data-a="build">📖 Ouvrir directement le livret</button>
-        <button class="btn ghost bk-wide" data-a="orig">📋 Pièces de la version d'origine</button>`;
+        <button class="btn ghost bk-wide" data-a="orig">📋 Pièces de la version d'origine</button>`}`;
       viewer = new Viewer(root.querySelector('canvas')); viewer.setPlan(p); viewer.showAll();
-      root.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { p = plan(m, +b.dataset.s, avail(), opts()); fx?.tap?.(); draw(); }));
+      root.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { p = plan(m, +b.dataset.s, src(), opts()); fx?.tap?.(); draw(); }));
       const tx = root.querySelector('[data-a="txt"]');
       if (tx) tx.onclick = () => { d.text = cleanName(root.querySelector('.bk-input').value); save(); ideasCache = null; p = bestPlan(m, avail(), opts()); draw(); };
-      root.querySelector('[data-a="gather"]').onclick = () => { fx?.tap?.(); go('gather', p); };
+      bindMode(() => { p = plan(m, p.size, src(), opts()); draw(); });
+      const ga = root.querySelector('[data-a="gather"]'); if (ga) ga.onclick = () => { fx?.tap?.(); go('gather', p); };
       root.querySelector('[data-a="build"]').onclick = () => { fx?.tap?.(); openBuild(p); };
       root.querySelector('[data-a="orig"]').onclick = () => { fx?.tap?.(); go('orig', { m, size: p.size }); };
     };
@@ -353,7 +391,7 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
     let i = 0; const N = p.steps.length;
     const uid = `${p.model.id}:${p.size}`;
     let U = d.used.find((u) => u.uid === uid);
-    const reserve = () => { if (U) return; U = { uid, id: p.model.id, size: p.size, name: p.model.name, icon: p.model.icon, sizeName: p.model.sizes[p.size] || '', parts: partsOf(p), state: 'wip', t: Date.now() }; d.used.push(U); ideasCache = null; save(); };
+    const reserve = () => { if (U) return; U = { uid, id: p.model.id, size: p.size, name: p.model.name, icon: p.model.icon, sizeName: p.model.sizes[p.size] || '', parts: Object.fromEntries(Object.entries(partsOf(p)).map(([k, n]) => [k, Math.min(n, d.inv[k] || 0)]).filter(([, n]) => n > 0)), state: 'wip', t: Date.now() }; d.used.push(U); ideasCache = null; save(); };
     const show = (anim = true) => {
       v.showStep(i, anim);
       el.querySelector('.bk-page b').textContent = `Étape ${i + 1} / ${N}`;
