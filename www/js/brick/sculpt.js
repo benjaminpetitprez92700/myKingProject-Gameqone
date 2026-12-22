@@ -124,9 +124,9 @@ function cityItems(spec, k) {
     if (p.op === 'sub') continue;
     if (p.wh) { if (p.wh.r * k <= 2.4) { skip.add(p); if (p.wh.tire) wheels.push(p.wh); } continue; }
     if (p.shape !== 'box' || p.yaw) continue;
-    const thinZ = p.sz <= 0.6 && Math.abs(p.z) > 0.5, W = 2 * p.sx * k, H = (2 * p.sy * k) / 0.4;
+    const thinZ = p.sz <= 0.6 && (p.face || Math.abs(p.z) > 0.5), W = 2 * p.sx * k, H = (2 * p.sy * k) / 0.4;
     if (p.color === 'trans' && thinZ && W >= 1.8 && H >= 5.5) faces.push({ kind: 'win', p });
-    else if (p.color === 'brown' && thinZ && W >= 1.8 && H >= 13 && p.y - p.sy < 0.6) faces.push({ kind: 'door', p });
+    else if (p.color === 'brown' && thinZ && W >= 1.8 && H >= 13 && p.y - p.sy < 1.4) faces.push({ kind: 'door', p });
     else if (p.color === 'yellow' && Math.max(p.sx, p.sy, p.sz) <= 0.8 && Math.abs(p.z) > 2) faces.push({ kind: 'hl', p });
   }
   return { skip, wheels, faces, extra: spec.city || [] };
@@ -137,18 +137,18 @@ function placeItems(v, conv, k) {
   let I0 = 1e9, I1 = -1e9, J0 = 1e9, J1 = -1e9, LM = 0;
   for (const kk of v.keys()) { const [i, l, j] = kk.split(',').map(Number); I0 = Math.min(I0, i); I1 = Math.max(I1, i); J0 = Math.min(J0, j); J1 = Math.max(J1, j); LM = Math.max(LM, l); }
   // rangée de façade (avant +z ou arrière −z) sur une zone : la plus en avant où il y a de la matière
-  const frontRow = (ia, ib, la, lb, dir) => {
+  const frontRow = (ia, ib, la, lb, dir, ja = J0, jb = J1) => {
     let best = null;
-    for (let i = ia; i < ib; i++) for (let l = la; l < lb; l++) for (let j = J0; j <= J1; j++) if (has(i, l, j) && (best === null || (dir > 0 ? j > best : j < best))) best = j;
+    for (let i = ia; i < ib; i++) for (let l = la; l < lb; l++) for (let j = Math.max(J0, ja); j <= Math.min(J1, jb); j++) if (has(i, l, j) && (best === null || (dir > 0 ? j > best : j < best))) best = j;
     return best;
   };
   const carve = (it) => { for (let l = it.l; l < it.l + it.h; l++) for (let j = it.z; j < it.z + it.d; j++) for (let i = it.x; i < it.x + it.w; i++) v.delete(`${i},${l},${j}`); };
   const taken = new Set(), free = (it) => { for (let l = it.l; l < it.l + Math.max(1, it.h); l++) for (let i = it.x; i < it.x + it.w; i++) for (let j = it.z; j < it.z + it.d; j++) if (taken.has(`${i},${l},${j}`)) return false; return true; };
   const add = (it, cut = true) => { if (!free(it)) return; for (let l = it.l; l < it.l + Math.max(1, it.h); l++) for (let i = it.x; i < it.x + it.w; i++) for (let j = it.z; j < it.z + it.d; j++) taken.add(`${i},${l},${j}`); if (cut) carve(it); out.push(it); };
   for (const { kind, p } of conv.faces) {
-    const dir = p.z > 0 ? 1 : -1, r = dir > 0 ? 0 : 2;
+    const dir = p.face || (p.z > 0 ? 1 : -1), r = dir > 0 ? 0 : 2, ja = Math.floor((p.z - p.sz - 1.5) * k), jb = Math.ceil((p.z + p.sz + 1.5) * k);
     const xa = Math.round((p.x - p.sx) * k), xb = Math.round((p.x + p.sx) * k), la = Math.max(0, Math.round(((p.y - p.sy) * k) / 0.4)), lb = Math.min(LM + 1, Math.round(((p.y + p.sy) * k) / 0.4));
-    const row = frontRow(xa, xb, la, lb, dir); if (row === null) continue;
+    const row = frontRow(xa, xb, la, lb, dir, ja, jb); if (row === null) continue;
     if (kind === 'hl') { const x = Math.round(p.x * k - 0.5), l = Math.max(0, Math.round((p.y * k) / 0.4) - 1); if (has(x, l, row)) add({ t: 'hl', role: 'chl', x, z: row, l, h: 3, w: 1, d: 1, r }); continue; }
     if (kind === 'door') { const T = TYPES.door, x = Math.round(p.x * k - T.w / 2); add({ t: 'door', role: 'cdoor', x, z: row, l: la, h: T.h, w: T.w, d: 1, r }); continue; }
     const W = xb - xa, H = lb - la, T = W >= 4 && H >= 9 ? TYPES.win14 : TYPES.win12;
@@ -420,3 +420,60 @@ KITS.push(K({ id: 'beachtram', name: 'Tram de bord de mer', icon: '🏖️', cat
   e(5, 3, 7, 0.4, 2.4, 1, 'azure'), e(13, 1.8, 7, 1.3, 0.7, 2.2, 'brown'), e(12.6, 2.4, 8.8, 0.6, 0.6, 0.6, 'brown'),
   e(-3, 1.8, 6, 0.8, 0.8, 0.8, 'red'), b(-10, 1.6, 3, 2.5, 0.4, 0.8, 'brown'), ...[-12, -8].map((x) => b(x, 1, 3, 0.3, 0.5, 0.6, 'dgray')),
 ] }));
+
+// ---------- autres scènes ----------
+const wz = (x, y, z, r = 0.9) => [cy(x, y, z, r, r, 0.35, 'black', { axis: 'z' }), cy(x, y, z + Math.sign(z || 1) * 0.05, r * 0.45, r * 0.45, 0.4, 'lgray', { axis: 'z' })];
+const tree = (x, z, h = 4, c = 'green') => [cy(x, 1.2 + h / 2, z, 0.6, h / 2, 0.6, 'brown'), e(x, 1.2 + h + 1.2, z, 2.4, 2, 2.4, c), e(x + 0.8, 1.2 + h + 2.4, z - 0.5, 1.3, 1, 1.3, c === 'green' ? 'dgreen' : 'green')];
+const S5 = [0.5, 0.7, 0.9, 1.2, 1.5];
+KITS.push(
+  K({ id: 'station', name: 'Gare et son train', icon: '🚉', cat: 'Scènes', mult: S5,
+    city: [ci('fig', 'blue', -4, 2.2, 1), ci('fig', 'red', 5, 2.2, -0.5), ci('fig', 'yellow', 9, 1.25, 10.5), ci('fig', 'white', -9, 1.25, 10.5), ci('bar', 'black', -16, 1.25, 4), ci('bar', 'black', 16, 1.25, 4),
+      ci('bush', 'green', -14, 1.25, 10.5), ci('bush', 'dgreen', 14, 1.25, 10.5), ci('fence', 'white', -17, 1.25, -10.5), ci('fence', 'white', 17, 1.25, -10.5), ci('grille', 'dgray', 0, 2.2, 1.5)],
+    parts: [b(0, 0.6, 0, 20, 0.6, 12, 'lgray'), b(0, 1.4, -6, 20, 0.25, 2.6, 'dgray'), ...[-7.3, -4.7].map((z) => b(0, 1.8, z, 20, 0.2, 0.35, 'lgray')),
+      b(-8, 3.8, -6, 5, 1.8, 2.2, 'red'), b(-11.5, 6, -6, 1.6, 0.6, 2.2, 'red'), b(-13.1, 4.4, -6, 0.3, 1, 1.6, 'trans'), cy(-5, 6.1, -6, 0.5, 0.6, 0.5, 'dgray'), e(-13.2, 2.9, -6, 0.4, 0.4, 0.8, 'yellow'),
+      b(4, 3.8, -6, 6.5, 1.8, 2.2, 'white'), b(4, 3, -6, 6.55, 0.35, 2.25, 'red'), b(4, 4.4, -6, 5.8, 0.6, 2.25, 'trans'), b(4, 5.8, -6, 6.6, 0.3, 2.3, 'dgray'),
+      ...[-11, -5, 0, 8].flatMap((x) => [...wz(x, 2.1, -8.3, 0.8), ...wz(x, 2.1, -3.7, 0.8)]),
+      b(0, 1.7, 0, 18, 0.5, 2.6, 'lgray'), b(0, 1.72, -2.5, 18, 0.5, 0.35, 'yellow'), ...[-12, 0, 12].map((x) => b(x, 4.8, 1.5, 0.5, 2.6, 0.5, 'dgreen')), b(0, 7.6, 0.5, 16, 0.35, 2.6, 'dgreen'),
+      ...[-6, 6].map((x) => b(x, 2.6, 1.6, 1.4, 0.3, 0.5, 'brown')),
+      b(0, 5.2, 7.5, 10, 4, 3.5, 'tan'), { shape: 'wedge', x: 0, y: 10.6, z: 7.5, sx: 10.5, sy: 1.4, sz: 4, color: 'dred' }, cy(0, 8, 3.9, 1.2, 1.2, 0.25, 'white', { axis: 'z' }), e(0, 8, 3.7, 0.3, 0.3, 0.2, 'black'),
+      b(0, 4.2, 4, 1.3, 3, 0.3, 'brown', { face: -1 }), ...[-5.5, 5.5].map((x) => b(x, 5.2, 4, 1.6, 1.8, 0.3, 'trans', { face: -1 })),
+      b(0, 9.6, 3.8, 3, 0.5, 0.3, 'azure')] }),
+  K({ id: 'harbor', name: 'Port et cargo', icon: '⚓', cat: 'Scènes', mult: S5,
+    city: [ci('fig', 'blue', -2, 1.85, 6), ci('fig', 'orange', 6, 1.85, 5.5), ci('fig', 'white', 4, 3.25, -5), ci('fence', 'white', -15, 1.85, 4.6), ci('fence', 'white', -1, 1.85, 4.6),
+      ci('rtile', 'black', 14, 1.85, 4.8), ci('rtile', 'black', -8, 1.85, 4.8), ci('bar', 'black', 16, 1.85, 10), ci('bush', 'green', -16, 1.85, 10.5)],
+    parts: [b(0, 0.6, -4, 20, 0.6, 8, 'azure'), b(0, 0.9, 8, 20, 0.9, 4, 'lgray'), b(-10, 1.5, -2, 1.8, 0.3, 6, 'brown'), ...[-11.5, -8.5].flatMap((x) => [-6, -1].map((z) => cy(x, 0.9, z, 0.3, 0.6, 0.3, 'brown'))),
+      b(5, 1.8, -5, 7, 1, 2.6, 'red'), e(12, 1.8, -5, 2.2, 1, 2.6, 'red'), b(5, 1.1, -5, 7, 0.35, 2.6, 'black'), b(5, 2.95, -5, 7.5, 0.2, 2.4, 'white'),
+      b(1, 4.3, -5, 2.4, 1.3, 2, 'white'), b(1, 4.6, -5, 2.45, 0.45, 2.05, 'trans'), cy(-1.5, 5.6, -5, 0.7, 1.2, 0.7, 'yellow'), cy(-1.5, 6.9, -5, 0.75, 0.2, 0.75, 'black'),
+      ...[5.5, 9].map((x) => b(x, 3.9, -5, 1.4, 0.9, 1, x > 6 ? 'blue' : 'green')),
+      b(-4, 3, 9, 3, 1.2, 1.2, 'blue'), b(-4, 5.4, 9, 3, 1.2, 1.2, 'orange'), b(3, 3, 9, 3, 1.2, 1.2, 'green'), b(3, 3, 6.4, 3, 1.2, 1.2, 'red'), b(-11, 3, 8.5, 3, 1.2, 1.2, 'yellow'),
+      ...[[9, 5], [11, 5], [9, 9], [11, 9]].map(([x, z]) => b(x, 5.2, z, 0.35, 3.4, 0.35, 'yellow')), b(10, 8.9, 7, 1.4, 0.5, 2.4, 'yellow'), b(10, 9.6, 2, 0.4, 0.3, 7, 'yellow'), b(10, 9.6, 6.6, 1, 0.6, 1, 'trans'), b(10, 7.6, -3.5, 0.15, 1.8, 0.15, 'black'),
+      cy(-10, 4.2, -7, 1, 2.6, 1, 'white'), cy(-10, 4, -7, 1.05, 0.5, 1.05, 'red'), cy(-10, 7.2, -7, 0.8, 0.5, 0.8, 'trans'), co(-10, 8.3, -7, 1.1, 0.6, 1.1, 'red')] }),
+  K({ id: 'firescene', name: 'Caserne en intervention', icon: '🚒', cat: 'Scènes', mult: S5,
+    city: [ci('fig', 'red', -6, 1.25, -1.6), ci('fig', 'red', 1, 1.25, -1.8), ci('fig', 'yellow', 15, 1.25, -2.5), ci('fig', 'white', -14, 1.25, -2), ci('bar', 'black', -17, 1.25, -2), ci('bar', 'black', 17, 1.25, -11),
+      ci('fence', 'white', 13, 1.25, -12), ci('bush', 'green', 15, 1.25, -7), ci('bush', 'dgreen', 15, 1.25, -9.5), ci('grille', 'black', -2, 1.25, 8.5)],
+    parts: [b(0, 0.6, 4, 20, 0.6, 5, 'dgray'), ...[-14, -6, 2, 10].map((x) => b(x, 1.25, 4, 1.5, 0.1, 0.25, 'white')), b(0, 0.7, -7, 20, 0.7, 6, 'lgray'),
+      b(-4, 6.4, -8.5, 11, 5, 4.5, 'red'), ...[-9.5, -3].map((x) => b(x, 4.4, -3.9, 2.6, 3, 0.3, 'lgray', { face: 1 })), b(3.5, 4.4, -3.9, 1.3, 3, 0.3, 'brown', { face: 1 }),
+      ...[-9.5, -3, 3.5].map((x) => b(x, 9, -3.9, 1.8, 1.4, 0.3, 'trans', { face: 1 })), b(-4, 11.7, -8.5, 11.4, 0.35, 4.8, 'dgray'), b(-4, 11.9, -3.9, 4, 0.7, 0.25, 'white'),
+      b(9.5, 9, -10, 2, 7.6, 2, 'red'), b(9.5, 16.9, -10, 2.3, 0.4, 2.3, 'dgray'), b(9.5, 13, -7.9, 1, 1, 0.25, 'trans', { face: 1 }),
+      b(4, 3.4, 4, 6, 1.4, 2.2, 'red'), b(11.6, 3.8, 4, 1.8, 1.8, 2.2, 'red'), b(13.45, 4.6, 4, 0.2, 0.9, 1.8, 'trans'), b(3, 5.1, 4, 6.5, 0.25, 0.7, 'lgray'), b(11.4, 5.9, 4, 0.7, 0.3, 0.9, 'blue'), b(4, 2.6, 4, 6.05, 0.3, 2.25, 'white'),
+      ...[0, 7, 11.5].flatMap((x) => [...wz(x, 2.1, 1.6, 0.9), ...wz(x, 2.1, 6.4, 0.9)]), cy(15, 2, -2.2, 0.45, 0.8, 0.45, 'red'), cy(15, 2.9, -2.2, 0.3, 0.15, 0.3, 'red')] }),
+  K({ id: 'parkscene', name: 'Parc et aire de jeux', icon: '🌳', cat: 'Scènes', mult: S5,
+    city: [ci('fig', 'blue', -3, 1.55, 2.7), ci('fig', 'pink', 6, 1.25, 4), ci('fig', 'yellow', 9, 1.25, -2), ci('fig', 'red', -12, 1.25, -1.5), ci('bar', 'black', -2.5, 1.55, -2.2), ci('bar', 'black', 2.5, 1.55, 2.2),
+      ci('bush', 'green', -16, 1.25, -10), ci('bush', 'dgreen', 16, 1.25, 10), ci('bush', 'green', -4, 1.25, 10), ci('fence', 'white', -15, 1.25, 11), ci('fence', 'white', 15, 1.25, -11), ci('rtile', 'yellow', 12, 1.25, 1)],
+    parts: [b(0, 0.6, 0, 18, 0.6, 12, 'green'), b(0, 1.35, 0, 18, 0.2, 1.6, 'tan'), b(0, 1.35, 0, 1.6, 0.2, 12, 'tan'), e(-10, 1.2, -6, 5, 0.3, 3.5, 'azure'),
+      cy(0, 1.9, 0, 2.6, 0.5, 2.6, 'lgray'), cy(0, 2.4, 0, 2.1, 0.15, 2.1, 'azure'), cy(0, 3.4, 0, 0.45, 1.2, 0.45, 'lgray'), e(0, 4.8, 0, 1, 0.5, 1, 'azure'),
+      ...tree(-14, 8), ...tree(-6, 9, 5, 'dgreen'), ...tree(14, -8, 5), ...tree(8, 8), ...tree(-15, -2, 3.5, 'dgreen'),
+      b(10, 3.2, -6, 1.3, 2, 1.3, 'red'), { shape: 'wedge', x: 10, y: 6, z: -6, sx: 1.5, sy: 0.8, sz: 1.5, color: 'blue' }, b(10, 2.4, -2.8, 0.8, 0.25, 2, 'yellow'),
+      ...[2.5, 6.5].map((x) => b(x, 4, -8, 0.3, 2.8, 0.3, 'blue')), b(4.5, 6.7, -8, 2.4, 0.25, 0.25, 'blue'), ...[3.6, 5.4].map((x) => b(x, 2.6, -8, 0.5, 0.15, 0.4, 'black')),
+      ...[[-4, 2.6], [4, -2.6]].map(([x, z]) => b(x, 1.9, z, 1.6, 0.3, 0.5, 'brown')), e(-12, 1.5, 2, 1.5, 0.45, 1.5, 'red'), e(12, 1.5, 4, 1.5, 0.45, 1.5, 'yellow'), e(-7, 1.5, -10, 1.3, 0.45, 1.3, 'pink')] }),
+  K({ id: 'worksite', name: 'Grand chantier', icon: '🏗️', cat: 'Scènes', mult: S5,
+    city: [ci('fig', 'orange', -6, 1.85, -3), ci('fig', 'orange', 3, 1.25, 1), ci('fig', 'yellow', -6, 9.1, -6), ci('fig', 'white', 14, 1.25, 9),
+      ...[-15, -9, -3, 3, 9].map((x) => ci('fence', 'white', x, 1.25, 11.2)), ci('grille', 'yellow', -16, 1.25, 4), ci('grille', 'yellow', -16, 1.25, 6), ci('bar', 'black', 17, 1.25, 11)],
+    parts: [b(0, 0.6, 0, 20, 0.6, 12, 'tan'), b(-6, 1.5, -5, 7, 0.3, 5, 'lgray'), ...[[-12.5, -9.5], [0.5, -9.5], [-12.5, -0.5], [0.5, -0.5], [-6, -9.5], [-6, -0.5]].map(([x, z]) => b(x, 5, z, 0.5, 3.5, 0.5, 'dgray')),
+      b(-6, 8.7, -5, 7, 0.3, 5, 'lgray'), ...[[-12.5, -9.5], [-6, -9.5], [0.5, -9.5]].map(([x, z]) => b(x, 11, z, 0.5, 2.2, 0.5, 'dgray')), b(-3, 9.5, -8, 2, 0.5, 1, 'red'),
+      b(8, 1.6, -8, 2, 0.4, 2, 'dgray'), b(8, 9.4, -8, 1, 7.6, 1, 'yellow'), b(5, 17.4, -8, 11, 0.45, 0.6, 'yellow'), b(14, 16.4, -8, 1.5, 0.8, 1, 'dgray'), b(8, 16.2, -6.6, 1, 0.8, 0.6, 'trans'),
+      b(-3, 14, -8, 0.15, 3, 0.15, 'black'), b(-3, 10.6, -8, 1.6, 0.4, 1.6, 'brown'),
+      ...[2.6, 5.4].map((z) => b(8, 1.9, z, 2.8, 0.7, 0.6, 'black')), b(8, 3.3, 4, 2.4, 0.8, 2, 'yellow'), b(7, 5, 4.5, 1.2, 1, 1.1, 'yellow'), b(7, 5, 4.5, 1.25, 0.5, 1.15, 'trans'), b(11, 5, 4, 0.4, 1.6, 0.4, 'yellow'), b(13, 6.4, 4, 2, 0.35, 0.35, 'yellow'), b(14.6, 4.6, 4, 0.7, 0.7, 0.7, 'dgray'),
+      b(-10, 3.6, 6, 3, 1, 2, 'orange'), b(-5.6, 3.6, 6, 1.4, 1.5, 2, 'yellow'), b(-4.15, 4.2, 6, 0.1, 0.6, 1.6, 'trans'), ...[-11.5, -8, -5.5].flatMap((x) => [...wz(x, 2.1, 3.7, 0.9), ...wz(x, 2.1, 8.3, 0.9)]),
+      e(-15, 1.2, -7, 3, 2, 3, 'brown'), ...[[-1, 4], [1, 7], [3, 4]].map(([x, z]) => co(x, 1.8, z, 0.45, 0.6, 0.45, 'orange'))] }),
+);

@@ -110,6 +110,20 @@ export function mat(c, glow = false) {
   return (matCache[k] = m);
 }
 const edgeMat = new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 });
+const curEdge = new THREE.LineBasicMaterial({ color: 0xffe14d, transparent: true, opacity: 1 });
+const oldEdge = new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.08 });
+const ghostCache = {};
+// pièces déjà posées : grisées (couleur pâlie vers le gris) ou transparentes
+function ghostMat(c, mode, base) {
+  if (mode === 'color') return base || mat(c);
+  const k = c + '|' + mode + (base ? '|s' + base.uuid : '');
+  if (ghostCache[k]) return ghostCache[k];
+  const col = new THREE.Color(base ? base.color : (COLORS[c] || COLORS.lgray).hex);
+  let m;
+  if (mode === 'clear') m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5, transparent: true, opacity: 0.18, depthWrite: false });
+  else { const hsl = {}; col.getHSL(hsl); col.setHSL(hsl.h, hsl.s * 0.12, 0.55 + hsl.l * 0.25); m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.7 }); }
+  return (ghostCache[k] = m);
+}
 const hubMat = new THREE.MeshStandardMaterial({ color: '#c9ccd1', roughness: 0.3, metalness: 0.3 });
 
 // crée l'objet 3D d'une pièce placée
@@ -180,18 +194,44 @@ export class Viewer {
     this.disc.scale.setScalar(Math.max(s.x, s.z) * 0.75 + 1.5);
     for (const p of plan.parts) { const m = partMesh(p); this.root.add(m); this.meshes.push(m); }
   }
-  showAll() { this.meshes.forEach((m) => { m.visible = true; this._glow(m, false); m.position.y = m.userData.p.y * P; }); this.step = -1; }
+  showAll() { this.meshes.forEach((m) => { m.visible = true; this._look(m, 'norm'); m.position.y = m.userData.p.y * P; }); this.step = -1; if (this.arrow) this.arrow.visible = false; this.focus = null; }
   showStep(i, animate = true) {
     this.step = i; this.anim = [];
+    this._marker(this.meshes.filter((m) => m.userData.p.step === i).map((m) => m.userData.p));
     let k = 0;
     for (const m of this.meshes) {
       const p = m.userData.p; m.visible = p.step <= i;
-      this._glow(m, p.step === i);
+      this._look(m, p.step === i ? 'cur' : 'old');
       m.position.y = p.y * P;
       if (p.step === i && animate) { this.anim.push({ m, y0: p.y * P + 2.2, y1: p.y * P, t0: this.t + k * 0.08 }); m.position.y = p.y * P + 2.2; k++; }
     }
   }
-  _glow(m, on) { const mesh = m.children[0], c = m.userData.p.c; mesh.material = mat(c, on); }
+  _glow(m, on) { this._look(m, on ? 'cur' : 'norm'); }
+  // apparence d'une pièce : 'cur' (posée à cette étape), 'old' (déjà posée), 'norm'
+  _look(m, st) {
+    const ud = m.userData;
+    if (!ud.mats) ud.mats = m.children.map((ch) => ch.material);
+    const g = this.ghost || 'gray';
+    m.children.forEach((ch, k) => {
+      if (ch.isLineSegments) { ch.material = st === 'cur' ? curEdge : st === 'old' && g !== 'color' ? oldEdge : ud.mats[k]; return; }
+      if (k === 0) ch.material = st === 'cur' ? mat(ud.p.c, true) : st === 'old' ? ghostMat(ud.p.c, g) : mat(ud.p.c);
+      else ch.material = st === 'old' && g !== 'color' ? ghostMat(ud.mats[k].userData?.c || 'lgray', g, ud.mats[k]) : ud.mats[k];
+    });
+  }
+  // flèche qui montre où poser les pièces de l'étape
+  _marker(parts) {
+    if (!this.arrow) {
+      const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffb000, emissiveIntensity: 0.6, roughness: 0.4 });
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.9, 20), m); c.rotation.x = Math.PI; g.add(c);
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.8, 12), m); st.position.y = 0.8; g.add(st);
+      this.arrow = g; this.root.add(g);
+    }
+    if (!parts.length) { this.arrow.visible = false; return; }
+    const b = new THREE.Box3(); for (const p of parts) { b.expandByPoint(new THREE.Vector3(p.x, p.y * P, p.z)); b.expandByPoint(new THREE.Vector3(p.x + p.w, (p.y + p.h) * P, p.z + p.d)); }
+    const c = b.getCenter(new THREE.Vector3());
+    this.arrow.visible = this.showArrow !== false; this.arrowY = b.max.y + 1.1; this.arrow.position.set(c.x, this.arrowY, c.z);
+    this.focus = c.add(this.root.position); this.focusSize = b.getSize(new THREE.Vector3()).length();
+  }
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return;
     if (w !== this._w || h !== this._h) { this._w = w; this._h = h; this.R.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
@@ -206,8 +246,13 @@ export class Viewer {
     const g = 0.18 + 0.22 * (0.5 + 0.5 * Math.sin(this.t * 5));
     for (const c in matCache) if (c.endsWith('*')) matCache[c].emissiveIntensity = g;
     const fov = this.cam.fov * Math.PI / 180, fit = this.cam.aspect < 1 ? Math.atan(Math.tan(fov / 2) * this.cam.aspect) : fov / 2;
-    const dist = (this.radius || 4) / Math.sin(fit) * 1.05 * this.zoom;
-    const tg = this.target || new THREE.Vector3();
+    const dist = (this.radius || 4) / Math.sin(fit) * 1.05 * this.zoom * (this.zf || 1);
+    if (this.arrow && this.arrow.visible) this.arrow.position.y = this.arrowY + 0.25 * Math.sin(this.t * 4);
+    // la caméra glisse vers la zone de l'étape (si le suivi est activé)
+    const want = this.follow && this.focus ? this.focus : this.target || new THREE.Vector3();
+    this.tg = this.tg || want.clone(); this.tg.lerp(want, Math.min(1, dt * 4));
+    const tg = this.tg;
+    if (this.follow && this.focus) { const zf = Math.max(0.55, Math.min(1, (this.focusSize + 6) / (this.radius * 2))); this.zf = (this.zf || 1) + (zf - (this.zf || 1)) * Math.min(1, dt * 3); } else this.zf = (this.zf || 1) + (1 - (this.zf || 1)) * Math.min(1, dt * 3);
     this.cam.position.set(tg.x + Math.cos(this.el) * Math.sin(this.az) * dist, tg.y + Math.sin(this.el) * dist, tg.z + Math.cos(this.el) * Math.cos(this.az) * dist);
     this.cam.lookAt(tg);
     this.R.render(this.scene, this.cam);

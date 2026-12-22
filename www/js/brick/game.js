@@ -383,11 +383,18 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
     const el = document.createElement('div'); el.className = 'bk-build';
     el.innerHTML = `<canvas></canvas>
       <div class="bk-btop"><button class="bk-ic" data-a="close">✕</button><div class="bk-page"><b></b><div class="bk-bar"><i></i></div></div><button class="bk-ic" data-a="all" title="Voir le modèle fini">👁️</button></div>
+      <div class="bk-bopts"><button data-a="ghost"></button><button data-a="follow"></button></div>
       <div class="bk-bbot"><div class="bk-need"></div><div class="bk-nav"><button class="bk-prev">◀</button><button class="bk-next">Suivant ▶</button></div></div>
       <div class="bk-done"><div class="bk-dcard"><div class="bk-trophy">🏆</div><h2>Bravo !</h2><p></p><button class="btn primary" data-a="spin">🔄 Admirer ma construction</button><p class="muted small">Ses pièces restent réservées tant qu'elle est montée.</p><button class="btn ghost" data-a="undo">🧹 Je la démonte (récupérer les pièces)</button><button class="btn ghost" data-a="ideas">💡 Autres idées</button></div></div>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add('show'));
     const v = new Viewer(el.querySelector('canvas'), { auto: false }); v.setPlan(p); v.az = 0.6; v.el = 0.62;
+    const GH = { gray: '⬜ Anciennes grisées', clear: '👻 Anciennes transparentes', color: '🎨 Tout en couleur' };
+    v.ghost = d.ghost || 'gray'; v.follow = d.follow !== false;
+    const opt = () => { el.querySelector('[data-a="ghost"]').textContent = GH[v.ghost]; el.querySelector('[data-a="follow"]').textContent = v.follow ? '🎯 Zoom sur l\'étape' : '🔭 Vue entière'; };
+    opt();
+    el.querySelector('[data-a="ghost"]').onclick = () => { const o = Object.keys(GH); v.ghost = d.ghost = o[(o.indexOf(v.ghost) + 1) % o.length]; save(); fx?.tap?.(); opt(); if (!el.classList.contains('fin')) show(false); };
+    el.querySelector('[data-a="follow"]').onclick = () => { v.follow = d.follow = !v.follow; save(); fx?.tap?.(); opt(); };
     let i = 0; const N = p.steps.length;
     const uid = `${p.model.id}:${p.size}`;
     let U = d.used.find((u) => u.uid === uid);
