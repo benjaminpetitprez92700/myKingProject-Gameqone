@@ -14,7 +14,7 @@ export const usageCost = (u = usage()) => u.in * PRICE.in + u.out * PRICE.out;
 function track(u) { const t = usage(); t.in += (u?.input_tokens || 0) + (u?.cache_read_input_tokens || 0) + (u?.cache_creation_input_tokens || 0); t.out += u?.output_tokens || 0; t.n++; ls.set(USAGE, JSON.stringify(t)); }
 
 let client = null, Anthropic = null;
-async function getClient() {
+export async function getClient() {
   if (!hasKey()) throw new AiError('nokey', 'Aucune clé API enregistrée.');
   if (!Anthropic) Anthropic = (await import('../../vendor/anthropic-sdk.js')).default;
   // la clé appartient à l'utilisateur et reste sur son appareil : appel direct depuis l'appli
@@ -23,7 +23,7 @@ async function getClient() {
 }
 
 export class AiError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
-function explain(e) {
+export function explain(e) {
   if (e instanceof AiError) return e;
   if (Anthropic) {
     if (e instanceof Anthropic.AuthenticationError) return new AiError('auth', 'Clé API refusée : vérifie-la dans les réglages du coach.');

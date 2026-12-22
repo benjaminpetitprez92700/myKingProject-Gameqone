@@ -1,0 +1,336 @@
+// Bâtisseur de briques : scan des pièces en photo, inventaire, idées de constructions, rassemblement des pièces,
+// puis livret de montage pas à pas en 3D.
+import { TYPES, TYPE_IDS, COLORS, COLOR_IDS, CATS, key, unkey, pieceName } from './parts.js';
+import { MODELS, cleanName } from './models.js';
+import { plan, bestPlan, invTotal } from './plan.js';
+import { Viewer, partIcon, planThumb } from './render.js';
+import { prepare, analyze, hasKey, visionCost } from './vision.js';
+import { setKey, testKey } from '../english/ai.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const dot = (c) => `<i class="bk-dot" style="--c:${COLORS[c]?.hex || '#888'}"></i>`;
+
+// une boîte « classique » pour essayer sans photo
+const DEMO = (() => {
+  const inv = {}, a = (t, c, n) => (inv[key(t, c)] = (inv[key(t, c)] || 0) + n);
+  for (const c of ['red', 'blue', 'yellow', 'white', 'green']) { a('b2x4', c, 10); a('b2x2', c, 10); a('b1x2', c, 10); a('b1x4', c, 8); a('b1x1', c, 6); a('b2x3', c, 4); a('p2x4', c, 6); a('p2x2', c, 6); a('p1x2', c, 6); a('p1x4', c, 4); }
+  for (const c of ['black', 'lgray', 'orange', 'brown', 'tan', 'azure', 'lime']) { a('b2x4', c, 4); a('b2x2', c, 6); a('b1x2', c, 6); a('b1x1', c, 4); a('p2x4', c, 3); a('p1x2', c, 4); }
+  a('b1x6', 'red', 4); a('b1x6', 'white', 4); a('b2x6', 'blue', 4); a('b2x6', 'red', 2); a('b1x8', 'yellow', 2);
+  for (const c of ['red', 'blue', 'dgray', 'black']) { a('s2', c, 6); a('s1', c, 6); a('s4', c, 2); }
+  a('s2', 'trans', 4); a('s1', 'trans', 4); a('b1x2', 'trans', 6); a('b1x1', 'trans', 4); a('b1x1', 'transred', 4);
+  a('p6x8', 'green', 2); a('p8x8', 'green', 1); a('p4x8', 'lgray', 2); a('p4x6', 'azure', 2); a('p6x6', 'blue', 1); a('p8x16', 'azure', 1); a('p6x8', 'white', 1); a('p6x8', 'tan', 1);
+  a('p2x6', 'dgray', 4); a('p2x8', 'black', 2); a('p1x6', 'lgray', 4);
+  for (const c of ['red', 'yellow', 'white', 'pink', 'black', 'green']) { a('rp1', c, 6); a('t1x2', c, 4); a('p1x1', c, 10); a('t1x1', c, 6); }
+  a('t2x2', 'white', 4); a('t1x4', 'red', 4); a('r1', 'brown', 8); a('r1', 'white', 4); a('r2', 'red', 2); a('r2', 'white', 2); a('cone', 'red', 4); a('cone', 'orange', 2);
+  a('wheel', 'black', 8); a('whp', 'lgray', 4); a('sc', 'red', 6); a('sc', 'yellow', 4);
+  return inv;
+})();
+
+export function mountBrick({ root, fx, getData, saveData, name = '' }) {
+  const d = Object.assign({ inv: {}, built: [], scans: 0, text: '' }, getData() || {});
+  const save = () => saveData({ ...d });
+  const title = root.closest('.screen')?.querySelector('.bar h2');
+  const setTitle = (t) => { if (title) title.textContent = t; };
+  let stack = [], viewer = null, buildUI = null;
+  const scan = { photos: [], result: null, busy: false };
+  let gather = {}, ideasCache = null;
+  const go = (v, arg, push = true) => { if (push) stack.push([v, arg]); stopViewer(); V[v](arg); root.scrollTop = 0; };
+  const stopViewer = () => { viewer?.dispose(); viewer = null; };
+  const invChanged = () => { ideasCache = null; save(); };
+  const V = {};
+
+  // ---------- accueil ----------
+  V.home = () => {
+    setTitle('Bâtisseur de briques');
+    const n = invTotal(d.inv);
+    root.innerHTML = `<div class="bk-hero"><div class="bk-logo"><span></span><span></span><span></span></div><div><h3>Bâtisseur de briques</h3><p>Prends ton vrac de briques en photo : je reconnais les pièces, je te propose des constructions avec maquette 3D et livret pas à pas.</p>
+      <div class="bk-stats"><span>🧩 ${n} pièce${n > 1 ? 's' : ''}</span><span>🏗️ ${d.built.length} construction${d.built.length > 1 ? 's' : ''}</span></div></div></div>
+      <button class="bk-big" data-go="scan"><b>📸 Scanner mes pièces</b><small>Une ou plusieurs photos du tas, Claude compte les pièces</small></button>
+      <button class="bk-big" data-go="inv"><b>🧰 Mon inventaire</b><small>${n ? `${n} pièces · corriger ou ajouter à la main` : 'Vide pour l\'instant'}</small></button>
+      <button class="bk-big hot" data-go="ideas" ${n ? '' : 'disabled'}><b>💡 Idées de constructions</b><small>${MODELS.length} modèles adaptés à tes pièces</small></button>
+      ${n ? '' : '<button class="btn ghost bk-demo" data-a="demo">🧪 Essayer avec une boîte exemple</button>'}
+      <div class="bk-how"><b>Comment ça marche ?</b><p>1. 📸 Étale tes briques et prends-les en photo (plusieurs photos si le tas est gros).</p><p>2. 🧰 Vérifie la liste trouvée et corrige si besoin.</p><p>3. 💡 Choisis une construction : je t'indique les pièces à rassembler…</p><p>4. 🛠️ …puis le livret te guide étape par étape en 3D.</p></div>`;
+    root.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => { fx?.tap?.(); go(b.dataset.go); }));
+    const demo = root.querySelector('[data-a="demo"]');
+    if (demo) demo.onclick = () => { fx?.tap?.(); d.inv = { ...DEMO }; invChanged(); go('ideas'); };
+  };
+
+  // ---------- clé Claude ----------
+  const keyCard = (onOk) => {
+    const el = document.createElement('div'); el.className = 'bk-card';
+    el.innerHTML = `<h4>🔑 Clé Claude nécessaire</h4><p class="muted small">La reconnaissance des pièces utilise Claude. Colle ta clé API Anthropic (elle reste sur ce téléphone, la même que pour le coach d'anglais).</p>
+      <input class="bk-input" type="password" placeholder="sk-ant-…" autocomplete="off"><button class="btn primary">Enregistrer</button><div class="bk-msg"></div>`;
+    const inp = el.querySelector('input'), msg = el.querySelector('.bk-msg');
+    el.querySelector('button').onclick = async () => {
+      const v = inp.value.trim(); if (!v) return;
+      setKey(v); msg.innerHTML = '<p>Test de la clé…</p>';
+      try { await testKey(); fx?.star?.(2); onOk(); } catch (e) { setKey(null); msg.innerHTML = `<p class="bk-err">⚠️ ${esc(e.message)}</p>`; }
+    };
+    return el;
+  };
+
+  // ---------- scan ----------
+  V.scan = () => {
+    setTitle('Scanner mes pièces');
+    if (!hasKey()) { root.innerHTML = ''; root.appendChild(keyCard(() => go('scan', null, false))); return; }
+    const S = scan;
+    root.innerHTML = `<div class="bk-tips"><b>📸 Pour une bonne reconnaissance</b>
+        <p>• Étale les pièces sur une table claire et unie, <b>sans empilement</b>.</p><p>• Photo bien éclairée, prise d'en haut, assez près.</p>
+        <p>• Gros tas ? Prends <b>une photo par partie</b> : les résultats s'additionnent.</p></div>
+      <div class="bk-row2"><label class="btn primary bk-file">📷 Prendre une photo<input type="file" accept="image/*" capture="environment" hidden></label>
+      <label class="btn ghost bk-file">🖼️ Galerie<input type="file" accept="image/*" multiple hidden></label></div>
+      <div class="bk-photos"></div>
+      <button class="btn primary bk-analyze" style="display:none">🔍 Analyser les photos</button>
+      <p class="muted small bk-cost">Coût indicatif : environ 0,10 à 0,30 $ par photo sur ton compte Anthropic${visionCost() ? ` · total déjà dépensé : ${visionCost().toFixed(2)} $` : ''}.</p>
+      <div class="bk-result"></div>`;
+    root.querySelectorAll('.bk-file input').forEach((inp) => (inp.onchange = async () => {
+      for (const f of inp.files) { const ph = { id: Math.random(), st: 'prep' }; S.photos.push(ph); draw(); try { ph.img = await prepare(f); ph.st = 'wait'; } catch (e) { ph.st = 'err'; ph.err = 'Image illisible'; } draw(); }
+      inp.value = '';
+    }));
+    const btn = root.querySelector('.bk-analyze');
+    btn.onclick = () => run();
+    const draw = () => {
+      const box = root.querySelector('.bk-photos'); if (!box) return;
+      box.innerHTML = S.photos.map((p, i) => `<div class="bk-ph ${p.st}">${p.img ? `<img src="${p.img.thumb}">` : '<div class="bk-ph-empty"></div>'}
+        <span>${{ prep: '⏳ Préparation…', wait: '🕓 Prête', run: '🔍 Analyse…', ok: `✅ ${p.n} pièces`, err: '⚠️ ' + esc(p.err || 'Erreur') }[p.st]}</span>
+        ${S.busy ? '' : `<button data-rm="${i}">✕</button>`}${p.st === 'err' && p.img && !S.busy ? `<button class="bk-retry" data-re="${i}">↻</button>` : ''}</div>`).join('');
+      box.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { S.photos.splice(+b.dataset.rm, 1); draw(); }));
+      box.querySelectorAll('[data-re]').forEach((b) => (b.onclick = () => { S.photos[+b.dataset.re].st = 'wait'; run(); }));
+      const todo = S.photos.some((p) => p.st === 'wait');
+      btn.style.display = !todo || S.busy ? 'none' : ''; btn.textContent = `🔍 Analyser ${S.photos.filter((p) => p.st === 'wait').length > 1 ? 'les photos' : 'la photo'}`;
+      drawResult();
+    };
+    const run = async () => {
+      if (S.busy) return; S.busy = true; draw();
+      const queue = S.photos.filter((p) => p.st === 'wait');
+      const worker = async () => {
+        while (queue.length) {
+          const p = queue.shift(); p.st = 'run'; draw();
+          try { p.res = await analyze(p.img); p.n = p.res.pieces.reduce((a, b) => a + b.count, 0); p.st = 'ok'; fx?.tick?.(); }
+          catch (e) { p.st = 'err'; p.err = e.message; }
+          draw();
+        }
+      };
+      await Promise.all([worker(), worker()]);
+      S.busy = false; merge(); draw();
+      if (S.result) fx?.win?.();
+    };
+    const merge = () => {
+      const ok = S.photos.filter((p) => p.st === 'ok');
+      if (!ok.length) { S.result = null; return; }
+      const inv = {}, others = [], advice = new Set(); let hidden = 0;
+      for (const p of ok) {
+        for (const q of p.res.pieces) inv[key(q.type, q.color)] = (inv[key(q.type, q.color)] || 0) + q.count;
+        others.push(...p.res.others); hidden += p.res.hidden_estimate || 0; if (p.res.advice_fr) advice.add(p.res.advice_fr);
+      }
+      S.result = { inv, others, hidden, advice: [...advice] };
+    };
+    const drawResult = () => {
+      const el = root.querySelector('.bk-result'), R = S.result; if (!el) return;
+      if (!R || S.busy) { el.innerHTML = ''; return; }
+      const n = invTotal(R.inv);
+      el.innerHTML = `<div class="bk-card"><h4>🎉 J'ai trouvé ${n} pièce${n > 1 ? 's' : ''} reconnue${n > 1 ? 's' : ''}</h4>
+        ${R.hidden ? `<p class="muted small">Environ ${R.hidden} pièce(s) semblent cachées sous d'autres : refais une photo après les avoir étalées.</p>` : ''}
+        ${R.advice.length ? `<p class="muted small">💡 ${R.advice.map(esc).join(' ')}</p>` : ''}
+        <p class="muted small">Vérifie et corrige avant d'ajouter :</p>
+        <div class="bk-list">${listHtml(R.inv, true)}</div>
+        ${R.others.length ? `<p class="small"><b>Autres pièces vues</b> (non utilisées pour l'instant) : ${R.others.map((o) => `${esc(o.desc_fr)} ×${o.count}`).join(', ')}</p>` : ''}
+        <div class="bk-row2"><button class="btn primary" data-a="add">➕ Ajouter à mon inventaire</button>${invTotal(d.inv) ? '<button class="btn ghost" data-a="rep">♻️ Remplacer l\'inventaire</button>' : ''}</div></div>`;
+      bindList(el, R.inv, () => drawResult());
+      const fin = (replace) => {
+        if (replace && !confirm('Remplacer tout ton inventaire actuel par ces pièces ?')) return;
+        if (replace) d.inv = {};
+        for (const [k, v] of Object.entries(R.inv)) if (v > 0) d.inv[k] = (d.inv[k] || 0) + v;
+        d.scans++; invChanged(); fx?.star?.(3);
+        S.photos = []; S.result = null;
+        go('ideas');
+      };
+      el.querySelector('[data-a="add"]').onclick = () => fin(false);
+      const rp = el.querySelector('[data-a="rep"]'); if (rp) rp.onclick = () => fin(true);
+    };
+    draw();
+  };
+
+  // ---------- listes de pièces ----------
+  const listHtml = (inv, edit) => {
+    const keys = Object.keys(inv).filter((k) => inv[k] > 0 && TYPES[unkey(k).t]);
+    if (!keys.length) return '<p class="muted">Aucune pièce.</p>';
+    return CATS.map(([cat, label]) => {
+      const ks = keys.filter((k) => TYPES[unkey(k).t].cat === cat).sort((a, b) => TYPE_IDS.indexOf(unkey(a).t) - TYPE_IDS.indexOf(unkey(b).t) || COLOR_IDS.indexOf(unkey(a).c) - COLOR_IDS.indexOf(unkey(b).c));
+      if (!ks.length) return '';
+      return `<h5>${label} <small>${ks.reduce((a, k) => a + inv[k], 0)}</small></h5>` + ks.map((k) => {
+        const { t, c } = unkey(k);
+        return `<div class="bk-it"><img src="${partIcon(t, c)}" alt=""><div><b>${esc(TYPES[t].fr)}</b><small>${dot(c)}${esc(COLORS[c].fr)}</small></div>
+          ${edit ? `<div class="bk-cnt"><button data-k="${k}" data-d="-1">−</button><em>${inv[k]}</em><button data-k="${k}" data-d="1">+</button></div>` : `<em class="bk-x">×${inv[k]}</em>`}</div>`;
+      }).join('');
+    }).join('');
+  };
+  const bindList = (el, inv, redraw) => el.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => {
+    const k = b.dataset.k; inv[k] = Math.max(0, (inv[k] || 0) + +b.dataset.d); if (!inv[k]) delete inv[k]; fx?.tick?.(); redraw();
+  }));
+
+  // ---------- inventaire ----------
+  V.inv = () => {
+    setTitle('Mon inventaire');
+    const n = invTotal(d.inv);
+    root.innerHTML = `<div class="bk-invhead"><b>🧩 ${n} pièce${n > 1 ? 's' : ''}</b><div><button class="btn ghost bk-sm" data-a="clear" ${n ? '' : 'disabled'}>🗑️ Vider</button><button class="btn primary bk-sm" data-a="add">➕ Ajouter</button></div></div>
+      <div class="bk-picker" hidden></div>
+      <div class="bk-list">${listHtml(d.inv, true)}</div>
+      ${n ? '<button class="btn primary bk-wide" data-a="ideas">💡 Voir les idées de constructions</button>' : '<button class="btn primary bk-wide" data-a="scan">📸 Scanner mes pièces</button>'}`;
+    bindList(root.querySelector('.bk-list'), d.inv, () => { invChanged(); const y = root.scrollTop; V.inv(); root.scrollTop = y; });
+    root.querySelector('[data-a="clear"]').onclick = () => { if (confirm('Vider tout l\'inventaire ?')) { d.inv = {}; invChanged(); V.inv(); } };
+    const ia = root.querySelector('[data-a="ideas"]'); if (ia) ia.onclick = () => go('ideas');
+    const sc = root.querySelector('[data-a="scan"]'); if (sc) sc.onclick = () => go('scan');
+    root.querySelector('[data-a="add"]').onclick = () => picker(root.querySelector('.bk-picker'));
+  };
+  const picker = (el) => {
+    el.hidden = false; let cat = 'brick', type = null;
+    const draw = () => {
+      el.innerHTML = `<div class="bk-tabs">${CATS.map(([c, l]) => `<button data-c="${c}" class="${c === cat ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div class="bk-types">${TYPE_IDS.filter((t) => TYPES[t].cat === cat).map((t) => `<button data-t="${t}" class="${t === type ? 'on' : ''}"><img src="${partIcon(t, 'lgray')}"><small>${esc(TYPES[t].fr)}</small></button>`).join('')}</div>
+        ${type ? `<p class="small"><b>${esc(TYPES[type].fr)}</b> : touche une couleur pour en ajouter une (plusieurs fois si besoin).</p><div class="bk-colors">${COLOR_IDS.map((c) => `<button data-col="${c}" title="${esc(COLORS[c].fr)}">${dot(c)}<small>${esc(COLORS[c].fr)}</small>${d.inv[key(type, c)] ? `<em>${d.inv[key(type, c)]}</em>` : ''}</button>`).join('')}</div>` : ''}
+        <button class="btn ghost bk-wide" data-a="close">Terminé</button>`;
+      el.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { cat = b.dataset.c; type = null; draw(); }));
+      el.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { type = b.dataset.t; draw(); }));
+      el.querySelectorAll('[data-col]').forEach((b) => (b.onclick = () => { const k = key(type, b.dataset.col); d.inv[k] = (d.inv[k] || 0) + 1; fx?.tick?.(); invChanged(); draw(); }));
+      el.querySelector('[data-a="close"]').onclick = () => V.inv();
+    };
+    draw(); el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  // ---------- idées ----------
+  const opts = () => ({ text: d.text || name });
+  V.ideas = async () => {
+    setTitle('Idées de constructions');
+    if (!invTotal(d.inv)) { root.innerHTML = '<p class="muted">Ton inventaire est vide : scanne tes pièces d\'abord.</p><button class="btn primary bk-wide" data-a="scan">📸 Scanner mes pièces</button>'; root.querySelector('[data-a]').onclick = () => go('scan'); return; }
+    root.innerHTML = '<div class="bk-wait"><div class="bk-spin"></div><p>Je cherche ce que tu peux construire…</p></div>';
+    if (!ideasCache) {
+      const out = [];
+      for (const m of MODELS) { out.push(bestPlan(m, d.inv, opts())); await sleep(0); }
+      ideasCache = out.sort((a, b) => b.score - a.score || b.total - a.total);
+    }
+    if (stack[stack.length - 1]?.[0] !== 'ideas') return;
+    const can = ideasCache.filter((p) => p.stat.miss === 0), near = ideasCache.filter((p) => p.stat.miss > 0);
+    const card = (p) => `<button class="bk-idea" data-m="${p.model.id}">
+        <div class="bk-thumb" data-th="${p.model.id}"></div>
+        <div class="bk-iinfo"><b>${p.model.icon} ${esc(p.model.name)}</b><small>${esc(p.model.sizes[p.size] || '')} · ${p.total} pièces · ${p.steps.length} étapes</small>
+        ${p.stat.miss ? `<span class="bk-tag bk-miss">⚠️ ${p.stat.miss} pièce${p.stat.miss > 1 ? 's' : ''} manquante${p.stat.miss > 1 ? 's' : ''}</span>` : p.stat.color || p.stat.sub ? '<span class="bk-tag adapt">🎨 Adaptée à tes pièces</span>' : '<span class="bk-tag ok">✅ Tu as tout</span>'}
+        ${d.built.includes(p.model.id) ? '<span class="bk-tag done">🏆 Déjà construite</span>' : ''}</div></button>`;
+    root.innerHTML = `${can.length ? `<h4>🛠️ Tu peux les construire <small>${can.length}</small></h4><div class="bk-ideas">${can.map(card).join('')}</div>` : ''}
+      ${near.length ? `<h4>🧩 Il te manque quelques pièces <small>${near.length}</small></h4><p class="muted small">Tu peux les construire quand même en remplaçant les pièces manquantes par ce que tu as.</p><div class="bk-ideas">${near.map(card).join('')}</div>` : ''}`;
+    root.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { fx?.tap?.(); go('model', b.dataset.m); }));
+    // vignettes 3D, une à une pour ne pas bloquer l'écran
+    for (const p of ideasCache) {
+      await sleep(16);
+      const el = root.querySelector(`[data-th="${p.model.id}"]`); if (!el) return;
+      p.thumb = p.thumb || planThumb(p);
+      el.style.backgroundImage = `url(${p.thumb})`;
+    }
+  };
+
+  // ---------- fiche d'un modèle ----------
+  V.model = (id) => {
+    const m = MODELS.find((x) => x.id === id);
+    let p = ideasCache?.find((q) => q.model.id === id) || bestPlan(m, d.inv, opts());
+    setTitle(`${m.icon} ${m.name}`);
+    const draw = () => {
+      stopViewer();
+      const missN = p.stat.miss;
+      root.innerHTML = `<div class="bk-view"><canvas></canvas><span class="bk-hint">👆 Tourne la maquette avec le doigt</span></div>
+        ${m.sizes.length > 1 ? `<div class="bk-seg">${m.sizes.map((s, i) => `<button data-s="${i}" class="${i === p.size ? 'on' : ''}">${esc(s)}</button>`).join('')}</div>` : ''}
+        ${m.needsText ? `<div class="bk-row2"><input class="bk-input" maxlength="10" value="${esc(cleanName(d.text || name))}"><button class="btn ghost bk-sm" data-a="txt">OK</button></div>` : ''}
+        <div class="bk-facts"><span>🧩 <b>${p.total}</b> pièces</span><span>📖 <b>${p.steps.length}</b> étapes</span><span>🎨 ${Object.values(p.colors).filter((c, i, a) => a.indexOf(c) === i).map(dot).join('')}</span></div>
+        ${p.stat.color ? `<p class="bk-note">🎨 ${p.stat.color} pièce${p.stat.color > 1 ? 's' : ''} d'une autre couleur que prévu (tu n'as pas la bonne couleur).</p>` : ''}
+        ${p.stat.sub ? `<p class="bk-note">🔁 ${p.stat.sub} pièce${p.stat.sub > 1 ? 's' : ''} remplacée${p.stat.sub > 1 ? 's' : ''} par un équivalent que tu as (ex. 3 plaques à la place d'une brique).</p>` : ''}
+        ${missN ? `<p class="bk-note bk-miss">⚠️ Il te manque ${missN} pièce${missN > 1 ? 's' : ''} (en rouge dans la liste). Remplace-les par ce que tu trouves, ou essaie une autre taille.</p>` : '<p class="bk-note ok">✅ Tu as toutes les pièces nécessaires !</p>'}
+        <button class="btn primary bk-wide" data-a="gather">🧺 Rassembler les pièces</button>
+        <button class="btn ghost bk-wide" data-a="build">📖 Ouvrir directement le livret</button>`;
+      viewer = new Viewer(root.querySelector('canvas')); viewer.setPlan(p); viewer.showAll();
+      root.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { p = plan(m, +b.dataset.s, d.inv, opts()); fx?.tap?.(); draw(); }));
+      const tx = root.querySelector('[data-a="txt"]');
+      if (tx) tx.onclick = () => { d.text = cleanName(root.querySelector('.bk-input').value); save(); ideasCache = null; p = bestPlan(m, d.inv, opts()); draw(); };
+      root.querySelector('[data-a="gather"]').onclick = () => { fx?.tap?.(); go('gather', p); };
+      root.querySelector('[data-a="build"]').onclick = () => { fx?.tap?.(); openBuild(p); };
+    };
+    draw();
+  };
+
+  // ---------- rassembler les pièces ----------
+  V.gather = (p) => {
+    setTitle('Rassemble tes pièces');
+    const id = p.model.id + p.size; gather[id] = gather[id] || {};
+    const G = gather[id];
+    const draw = () => {
+      const done = p.need.filter((q) => G[key(q.t, q.c)]).length;
+      root.innerHTML = `<div class="bk-ghead"><b>🧺 Avant de commencer, récupère toutes ces pièces</b><p class="muted small">Touche une pièce quand tu l'as mise de côté.</p>
+        <div class="bk-bar"><i style="width:${(done / p.need.length) * 100}%"></i></div><small>${done} / ${p.need.length} sortes de pièces · ${p.total} pièces en tout</small></div>
+        <div class="bk-gather">${p.need.map((q) => { const k = key(q.t, q.c); return `<button class="bk-g ${G[k] ? 'on' : ''} ${q.miss ? 'bk-miss' : ''}" data-g="${k}">
+          <img src="${partIcon(q.t, q.c)}"><em>×${q.n}</em><small>${esc(TYPES[q.t].fr)}</small><small>${dot(q.c)}${esc(COLORS[q.c].fr)}</small>${q.miss ? `<span>il t'en manque ${q.miss}</span>` : ''}</button>`; }).join('')}</div>
+        <button class="btn primary bk-wide" data-a="go">${done === p.need.length ? '🛠️ C\'est parti, on construit !' : '🛠️ Commencer la construction'}</button>`;
+      root.querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => { G[b.dataset.g] = !G[b.dataset.g]; fx?.tick?.(); const y = root.scrollTop; draw(); root.scrollTop = y; if (p.need.every((q) => G[key(q.t, q.c)])) fx?.star?.(2); }));
+      root.querySelector('[data-a="go"]').onclick = () => { fx?.tap?.(); openBuild(p); };
+    };
+    draw();
+  };
+
+  // ---------- livret de montage ----------
+  const openBuild = (p) => {
+    stopViewer();
+    const el = document.createElement('div'); el.className = 'bk-build';
+    el.innerHTML = `<canvas></canvas>
+      <div class="bk-btop"><button class="bk-ic" data-a="close">✕</button><div class="bk-page"><b></b><div class="bk-bar"><i></i></div></div><button class="bk-ic" data-a="all" title="Voir le modèle fini">👁️</button></div>
+      <div class="bk-bbot"><div class="bk-need"></div><div class="bk-nav"><button class="bk-prev">◀</button><button class="bk-next">Suivant ▶</button></div></div>
+      <div class="bk-done"><div class="bk-dcard"><div class="bk-trophy">🏆</div><h2>Bravo !</h2><p></p><button class="btn primary" data-a="spin">🔄 Admirer ma construction</button><button class="btn ghost" data-a="ideas">💡 Autres idées</button></div></div>`;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('show'));
+    const v = new Viewer(el.querySelector('canvas'), { auto: false }); v.setPlan(p); v.az = 0.6; v.el = 0.62;
+    let i = 0; const N = p.steps.length;
+    const show = (anim = true) => {
+      v.showStep(i, anim);
+      el.querySelector('.bk-page b').textContent = `Étape ${i + 1} / ${N}`;
+      el.querySelector('.bk-page i').style.width = `${((i + 1) / N) * 100}%`;
+      const g = {}; for (const q of p.steps[i].parts) { const k = key(q.t, q.c); (g[k] = g[k] || { ...q, n: 0 }).n++; }
+      el.querySelector('.bk-need').innerHTML = Object.values(g).map((q) => `<div class="bk-nd ${q.st === 'miss' ? 'bk-miss' : ''}"><img src="${partIcon(q.t, q.c)}"><em>${q.n}×</em><small>${esc(pieceName(q.t, q.c))}</small></div>`).join('');
+      el.querySelector('.bk-prev').disabled = i === 0;
+      el.querySelector('.bk-next').textContent = i === N - 1 ? 'Terminer 🏁' : 'Suivant ▶';
+    };
+    const finish = () => {
+      v.showAll(); v.auto = true;
+      if (!d.built.includes(p.model.id)) { d.built.push(p.model.id); save(); ideasCache = null; }
+      el.querySelector(".bk-done p").textContent = `Ta construction « ${p.model.name} » est terminée : ${p.total} pièces, ${N} étapes !`;
+      el.classList.add('fin'); fx?.win?.(); confetti(el);
+    };
+    el.querySelector('.bk-next').onclick = () => { fx?.tap?.(); if (i < N - 1) { i++; show(); } else finish(); };
+    el.querySelector('.bk-prev').onclick = () => { if (i > 0) { fx?.tap?.(); i--; show(false); } };
+    el.querySelector('[data-a="all"]').onmousedown = el.querySelector('[data-a="all"]').ontouchstart = () => { v.showAll(); };
+    el.querySelector('[data-a="all"]').onmouseup = el.querySelector('[data-a="all"]').ontouchend = el.querySelector('[data-a="all"]').onmouseleave = () => { if (!el.classList.contains('fin')) show(false); };
+    el.querySelector('[data-a="spin"]').onclick = () => { el.classList.remove('fin'); el.classList.add('admire'); };
+    el.querySelector('[data-a="ideas"]').onclick = () => { close(); stack = [['home']]; go('ideas'); };
+    const close = (silent) => { v.dispose(); el.remove(); buildUI = null; const cur = stack[stack.length - 1]; if (!silent && cur && (cur[0] === 'model' || cur[0] === 'gather')) go(cur[0], cur[1], false); };
+    el.querySelector('[data-a="close"]').onclick = () => { fx?.tap?.(); close(); };
+    // glisser horizontalement sur le bas pour changer d'étape
+    let sx = null; const bot = el.querySelector('.bk-bbot');
+    bot.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
+    bot.addEventListener('touchend', (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) (dx < 0 ? el.querySelector('.bk-next') : el.querySelector('.bk-prev')).click(); });
+    buildUI = { close };
+    show();
+  };
+  const confetti = (host) => {
+    const box = document.createElement('div'); box.className = 'bk-conf';
+    const cols = ['#c8202b', '#f6c90e', '#1f5bc6', '#1f8a3c', '#f4f4f4', '#f07c1c'];
+    box.innerHTML = Array.from({ length: 60 }, (_, k) => `<i style="left:${Math.random() * 100}%;background:${cols[k % cols.length]};animation-delay:${Math.random() * 0.8}s;animation-duration:${2 + Math.random() * 1.5}s"></i>`).join('');
+    host.appendChild(box); setTimeout(() => box.remove(), 4500);
+  };
+
+  stack = [['home']]; V.home();
+  root._bkTest = () => ({ d, plan: ideasCache, go, MODELS });
+  return {
+    back() {
+      if (buildUI) { buildUI.close(); return true; }
+      if (stack.length > 1) { stack.pop(); const [v, a] = stack[stack.length - 1]; go(v, a, false); return true; }
+      return false;
+    },
+    stop() { buildUI?.close(true); stopViewer(); },
+  };
+}

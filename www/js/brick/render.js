@@ -1,0 +1,203 @@
+// Rendu 3D des briques : géométries, visionneuse (rotation au doigt, zoom), icônes de pièces et vignettes.
+import * as THREE from '../../vendor/three.module.js';
+import { mergeGeometries } from '../../vendor/BufferGeometryUtils.js';
+import { TYPES, COLORS } from './parts.js';
+
+export const P = 0.4; // hauteur d'une plaque (1 = un tenon)
+const GAP = 0.03;
+const geoCache = {}, edgeCache = {}, matCache = {};
+
+function studs(list, y, r = 0.3, h = 0.18) {
+  return list.map(([x, z]) => { const g = new THREE.CylinderGeometry(r, r, h, 16); g.translate(x, y + h / 2, z); return g; });
+}
+function grid(w, d) { const o = []; for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) o.push([i + 0.5 - w / 2, j + 0.5 - d / 2]); return o; }
+
+// toutes les géométries sont centrées en x/z sur leur emprise, base à y = 0
+function build(t) {
+  const T = TYPES[t], H = T.h * P, w = T.w, d = T.d;
+  let body, extra = [];
+  if (T.kind === 'brick' || T.kind === 'plate' || T.kind === 'tile' || T.kind === 'holder') {
+    body = new THREE.BoxGeometry(w - GAP, H - 0.01, d - GAP); body.translate(0, H / 2, 0);
+    if (T.kind !== 'tile') extra = studs(grid(w, d), H);
+    if (T.kind === 'holder') for (const s of [-1, 1]) { const g = new THREE.CylinderGeometry(0.16, 0.16, 0.5, 10); g.rotateZ(Math.PI / 2); g.translate(s * (w / 2 + 0.15), H / 2, 0); extra.push(g); }
+  } else if (T.kind === 'slope') {
+    const sh = new THREE.Shape();
+    if (T.cheese) { sh.moveTo(0, 0); sh.lineTo(1 - GAP, 0); sh.lineTo(0, H - 0.01); sh.lineTo(0, 0); }
+    else if (T.inv) { sh.moveTo(0, 0); sh.lineTo(1, 0); sh.lineTo(2 - GAP, H - 0.25 * P); sh.lineTo(2 - GAP, H - 0.01); sh.lineTo(0, H - 0.01); sh.lineTo(0, 0); }
+    else { sh.moveTo(0, 0); sh.lineTo(2 - GAP, 0); sh.lineTo(2 - GAP, 0.25 * P); sh.lineTo(1, H - 0.01); sh.lineTo(0, H - 0.01); sh.lineTo(0, 0); }
+    body = new THREE.ExtrudeGeometry(sh, { depth: w - GAP, bevelEnabled: false });
+    body.rotateY(-Math.PI / 2); body.translate(w - GAP / 2, 0, GAP / 2); body.translate(-w / 2, 0, -d / 2);
+    if (!T.cheese) extra = studs(Array.from({ length: w }, (_, i) => [i + 0.5 - w / 2, 0.5 - d / 2]), H);
+    body = body.toNonIndexed(); body.computeVertexNormals();
+    extra = extra.map((g) => g.toNonIndexed());
+    body.deleteAttribute('uv'); extra.forEach((g) => g.deleteAttribute('uv'));
+    return finish(body, extra, t);
+  } else if (T.kind === 'round') {
+    const r = w / 2 - 0.02; body = new THREE.CylinderGeometry(r, r, H - 0.01, 24); body.translate(0, H / 2, 0);
+    extra = w === 2 ? studs(grid(2, 2), H) : studs([[0, 0]], H);
+  } else if (T.kind === 'cone') {
+    body = new THREE.CylinderGeometry(0.2, 0.48, H - 0.01, 24); body.translate(0, H / 2, 0);
+    extra = studs([[0, 0]], H, 0.16, 0.12);
+  } else if (T.kind === 'wheel') {
+    body = new THREE.CylinderGeometry(0.98, 0.98, 0.8, 28); body.rotateZ(Math.PI / 2); body.translate(0, 1, 0);
+    const hub = new THREE.CylinderGeometry(0.5, 0.5, 0.84, 20); hub.rotateZ(Math.PI / 2); hub.translate(0, 1, 0);
+    extra = [hub]; // le moyeu est gris : géré à part
+    return { geo: body, hub, t };
+  }
+  return finish(body, extra, t);
+}
+function finish(body, extra, t) {
+  const parts = [body, ...extra].map((g) => { const n = g.index ? g.toNonIndexed() : g; if (n.attributes.uv) n.deleteAttribute('uv'); return n; });
+  return { geo: mergeGeometries(parts), edge: new THREE.EdgesGeometry(body, 30), t };
+}
+export function geom(t) { return geoCache[t] || (geoCache[t] = build(t)); }
+
+export function mat(c, glow = false) {
+  const k = c + (glow ? '*' : '');
+  if (matCache[k]) return matCache[k];
+  const C = COLORS[c] || COLORS.lgray;
+  const m = new THREE.MeshStandardMaterial({ color: C.hex, roughness: 0.32, metalness: 0.02, transparent: !!C.trans, opacity: C.trans ? 0.55 : 1 });
+  if (glow) { m.emissive = new THREE.Color(C.hex); m.emissiveIntensity = 0.25; }
+  return (matCache[k] = m);
+}
+const edgeMat = new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 });
+const hubMat = new THREE.MeshStandardMaterial({ color: '#c9ccd1', roughness: 0.3, metalness: 0.3 });
+
+// crée l'objet 3D d'une pièce placée
+export function partMesh(p, glow = false) {
+  const T = TYPES[p.t], G = geom(p.t), grp = new THREE.Group();
+  const m = new THREE.Mesh(G.geo, mat(p.c, glow)); grp.add(m);
+  if (G.edge) grp.add(new THREE.LineSegments(G.edge, edgeMat));
+  if (G.hub) grp.add(new THREE.Mesh(G.hub, hubMat));
+  let rot = 0;
+  if (T.kind === 'slope') rot = [0, Math.PI / 2, Math.PI, -Math.PI / 2][p.r || 0];
+  else if (T.kind !== 'wheel' && T.kind !== 'holder' && p.w !== T.w) rot = Math.PI / 2;
+  grp.rotation.y = rot;
+  grp.position.set(p.x + p.w / 2, p.y * P, p.z + p.d / 2);
+  grp.userData.p = p;
+  return grp;
+}
+
+function bounds(parts) {
+  const b = new THREE.Box3();
+  for (const p of parts) { b.expandByPoint(new THREE.Vector3(p.x, p.y * P, p.z)); b.expandByPoint(new THREE.Vector3(p.x + p.w, (p.y + p.h) * P + 0.2, p.z + p.d)); }
+  if (b.isEmpty()) b.set(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 1, 1));
+  return b;
+}
+function lights(scene) {
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x445066, 1.6));
+  const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(5, 10, 7); scene.add(d);
+  const d2 = new THREE.DirectionalLight(0xbfd4ff, 0.8); d2.position.set(-6, 4, -5); scene.add(d2);
+}
+
+// ---------- visionneuse ----------
+export class Viewer {
+  constructor(canvas, { auto = true } = {}) {
+    this.canvas = canvas; this.auto = auto;
+    this.R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.R.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    this.R.toneMapping = THREE.ACESFilmicToneMapping; this.R.toneMappingExposure = 1.05;
+    this.scene = new THREE.Scene(); lights(this.scene);
+    this.cam = new THREE.PerspectiveCamera(38, 1, 0.1, 500);
+    this.root = new THREE.Group(); this.scene.add(this.root);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.08 }));
+    disc.rotation.x = -Math.PI / 2; disc.position.y = -0.02; this.disc = disc; this.scene.add(disc);
+    this.az = 0.75; this.el = 0.55; this.zoom = 1; this.t = 0; this.meshes = []; this.anim = [];
+    this._input(); this._loop = this._loop.bind(this); this.running = true; this.last = performance.now(); requestAnimationFrame(this._loop);
+  }
+  _input() {
+    const c = this.canvas, pts = new Map(); let pinch = 0;
+    c.style.touchAction = 'none';
+    c.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture?.(e.pointerId); this.touched = performance.now(); });
+    c.addEventListener('pointermove', (e) => {
+      if (!pts.has(e.pointerId)) return;
+      const [px, py] = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pts.size === 1) { this.az -= (e.clientX - px) * 0.01; this.el = Math.max(0.05, Math.min(1.45, this.el + (e.clientY - py) * 0.008)); }
+      else if (pts.size === 2) { const [a, b] = [...pts.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) this.zoom = Math.max(0.4, Math.min(2.5, this.zoom * pinch / dd)); pinch = dd; }
+      this.touched = performance.now();
+    });
+    const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
+    c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    c.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom = Math.max(0.4, Math.min(2.5, this.zoom * (1 + Math.sign(e.deltaY) * 0.1))); }, { passive: false });
+  }
+  setPlan(plan) {
+    this.root.clear(); this.meshes = [];
+    this.plan = plan;
+    const b = bounds(plan.parts), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+    this.root.position.set(-c.x, -b.min.y, -c.z);
+    this.radius = Math.max(2, s.length() / 2);
+    this.target = new THREE.Vector3(0, s.y / 2, 0);
+    this.disc.scale.setScalar(Math.max(s.x, s.z) * 0.75 + 1.5);
+    for (const p of plan.parts) { const m = partMesh(p); this.root.add(m); this.meshes.push(m); }
+  }
+  showAll() { this.meshes.forEach((m) => { m.visible = true; this._glow(m, false); m.position.y = m.userData.p.y * P; }); this.step = -1; }
+  showStep(i, animate = true) {
+    this.step = i; this.anim = [];
+    let k = 0;
+    for (const m of this.meshes) {
+      const p = m.userData.p; m.visible = p.step <= i;
+      this._glow(m, p.step === i);
+      m.position.y = p.y * P;
+      if (p.step === i && animate) { this.anim.push({ m, y0: p.y * P + 2.2, y1: p.y * P, t0: this.t + k * 0.08 }); m.position.y = p.y * P + 2.2; k++; }
+    }
+  }
+  _glow(m, on) { const mesh = m.children[0], c = m.userData.p.c; mesh.material = mat(c, on); }
+  resize() {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return;
+    if (w !== this._w || h !== this._h) { this._w = w; this._h = h; this.R.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+  }
+  _loop(now) {
+    if (!this.running) return;
+    requestAnimationFrame(this._loop);
+    const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; this.t += dt;
+    this.resize();
+    if (this.auto && (!this.touched || now - this.touched > 2500)) this.az += dt * 0.35;
+    for (const a of this.anim) { const k = Math.max(0, Math.min(1, (this.t - a.t0) / 0.45)); const e = 1 - Math.pow(1 - k, 3); a.m.position.y = a.y0 + (a.y1 - a.y0) * e; }
+    const g = 0.18 + 0.22 * (0.5 + 0.5 * Math.sin(this.t * 5));
+    for (const c in matCache) if (c.endsWith('*')) matCache[c].emissiveIntensity = g;
+    const fov = this.cam.fov * Math.PI / 180, fit = this.cam.aspect < 1 ? Math.atan(Math.tan(fov / 2) * this.cam.aspect) : fov / 2;
+    const dist = (this.radius || 4) / Math.sin(fit) * 1.05 * this.zoom;
+    const tg = this.target || new THREE.Vector3();
+    this.cam.position.set(tg.x + Math.cos(this.el) * Math.sin(this.az) * dist, tg.y + Math.sin(this.el) * dist, tg.z + Math.cos(this.el) * Math.cos(this.az) * dist);
+    this.cam.lookAt(tg);
+    this.R.render(this.scene, this.cam);
+  }
+  dispose() { this.running = false; try { this.R.dispose(); this.R.forceContextLoss?.(); } catch (e) {} }
+}
+
+// ---------- icônes et vignettes (un seul moteur hors écran, partagé) ----------
+let off = null;
+function offscreen() {
+  if (off) return off;
+  const canvas = document.createElement('canvas');
+  const R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  R.toneMapping = THREE.ACESFilmicToneMapping;
+  const scene = new THREE.Scene(); lights(scene);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 500);
+  off = { R, scene, cam, canvas };
+  return off;
+}
+const iconCache = new Map();
+function shoot(obj, w, h, az = 0.7, el = 0.6, pad = 1.08) {
+  const o = offscreen(); o.R.setSize(w, h, false); o.cam.aspect = w / h; o.cam.updateProjectionMatrix();
+  o.scene.add(obj);
+  const b = new THREE.Box3().setFromObject(obj), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
+  const fov = o.cam.fov * Math.PI / 180, fit = o.cam.aspect < 1 ? Math.atan(Math.tan(fov / 2) * o.cam.aspect) : fov / 2, dist = r / Math.sin(fit) * pad;
+  o.cam.position.set(c.x + Math.cos(el) * Math.sin(az) * dist, c.y + Math.sin(el) * dist, c.z + Math.cos(el) * Math.cos(az) * dist);
+  o.cam.lookAt(c);
+  o.R.setClearColor(0x000000, 0); o.R.render(o.scene, o.cam);
+  o.scene.remove(obj);
+  return o.canvas.toDataURL('image/png');
+}
+export function partIcon(t, c) {
+  const k = t + '|' + c; if (iconCache.has(k)) return iconCache.get(k);
+  let url = '';
+  try { const T = TYPES[t]; url = shoot(partMesh({ t, c, x: 0, y: 0, z: 0, w: T.w, d: T.d, h: T.h, r: 0 }), 96, 96, 0.65, 0.62, 1.0); } catch (e) {}
+  iconCache.set(k, url); return url;
+}
+export function planThumb(plan, w = 240, h = 180) {
+  try {
+    const g = new THREE.Group(); for (const p of plan.parts) g.add(partMesh(p));
+    return shoot(g, w, h, 0.75, 0.5, 1.02);
+  } catch (e) { return ''; }
+}
