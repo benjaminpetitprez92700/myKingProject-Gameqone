@@ -1341,3 +1341,18 @@ h1, h2 { margin: 0; }
 .bk-list h5.bk-sp { color: var(--text); font-size: 1rem; margin-top: 18px; }
 .bk-list h6 { margin: 10px 0 2px; font-size: .8rem; color: var(--muted); }
 .bk-sico { width: 46px; height: 46px; flex: none; display: grid; place-items: center; font-size: 1.6rem; background: rgba(255,255,255,.06); border-radius: 12px; }
+.bk-intro { position: fixed; inset: 0; z-index: 95; background: radial-gradient(circle at 50% 70%, #3a2a60, #0d0818 70%); opacity: 0; transition: opacity .45s; overflow: hidden; }
+.bk-intro.show { opacity: 1; } .bk-intro.out { opacity: 0; }
+.bk-intro canvas { position: absolute; inset: 12% 0 0 0; width: 100%; height: 88%; display: block; }
+.bk-ititle { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 7%); left: 0; right: 0; text-align: center; font-size: clamp(1.9rem, 9vw, 3rem); font-weight: 900; line-height: 1.1; padding: 0 12px; }
+.bk-ititle span { display: inline-block; color: var(--c); text-shadow: 0 4px 0 rgba(0,0,0,.35), 0 0 18px rgba(255,255,255,.15); opacity: 0; transform: translateY(-120px) rotate(-12deg); animation: bkDrop .55s cubic-bezier(.3,1.6,.5,1) var(--d) forwards; }
+.bk-ititle .sp { display: inline-block; width: .35em; }
+@keyframes bkDrop { to { opacity: 1; transform: none; } }
+.bk-isub { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 7% + clamp(5rem, 22vw, 7.5rem)); left: 0; right: 0; text-align: center; color: #d9cfff; font-weight: 700; opacity: 0; animation: bkFade .6s 1.9s forwards; }
+@keyframes bkFade { to { opacity: 1; } }
+.bk-icount { position: absolute; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); left: 50%; transform: translateX(-50%); background: rgba(255,255,255,.1); border-radius: 999px; padding: 8px 18px; color: #fff; font-weight: 700; }
+.bk-icount b { color: #ffd34d; font-size: 1.2rem; }
+.bk-intro.fin .bk-icount { animation: bkPop .5s; background: linear-gradient(135deg, #ffd34d, #ff9d2e); color: #2a1500; }
+.bk-intro.fin .bk-icount b { color: #2a1500; }
+.bk-iskip { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 10px; border: 0; border-radius: 999px; padding: 8px 14px; background: rgba(255,255,255,.12); color: #fff; font-weight: 700; }
+.bk-ititle .w { white-space: nowrap; font-weight: inherit; }

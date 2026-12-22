@@ -6,11 +6,14 @@ import { TYPES, TYPE_IDS, COLORS, COLOR_IDS } from './parts.js';
 import { loadCatalog, findPart, typeFromName, basicReference } from './catalog.js';
 
 export { hasKey };
-export const VISION_MODEL = 'claude-opus-5-6'; // le meilleur modèle pour compter précisément des petites pièces
-const PRICE = { in: 4 / 1e6, out: 20 / 1e6 };
+// mode économique par défaut ; mode précis (plus cher) proposé si la reconnaissance ne suffit pas
+export const VISION_MODELS = {
+  eco: { id: 'claude-sonnet-5-6', label: 'économique', price: { in: 2 / 1e6, out: 10 / 1e6 }, cost: '0,05 à 0,15 $' },
+  pro: { id: 'claude-opus-5-6', label: 'précis', price: { in: 4 / 1e6, out: 20 / 1e6 }, cost: '0,10 à 0,30 $' },
+};
 const USAGE = 'kga.brickUsage';
 export function visionCost() { try { return +localStorage.getItem(USAGE) || 0; } catch (e) { return 0; } }
-function track(u) { const c = ((u?.input_tokens || 0) + (u?.cache_creation_input_tokens || 0)) * PRICE.in + (u?.cache_read_input_tokens || 0) * PRICE.in * 0.1 + (u?.output_tokens || 0) * PRICE.out; try { localStorage.setItem(USAGE, String(visionCost() + c)); } catch (e) {} return c; }
+function track(u, PRICE) { const c = ((u?.input_tokens || 0) + (u?.cache_creation_input_tokens || 0)) * PRICE.in + (u?.cache_read_input_tokens || 0) * PRICE.in * 0.1 + (u?.output_tokens || 0) * PRICE.out; try { localStorage.setItem(USAGE, String(visionCost() + c)); } catch (e) {} return c; }
 
 // ---------- préparation des images ----------
 async function loadImage(file) {
@@ -67,7 +70,8 @@ const SCHEMA = {
   },
 };
 
-export async function analyze(img, { onStatus } = {}) {
+export async function analyze(img, { onStatus, mode = 'eco' } = {}) {
+  const M = VISION_MODELS[mode] || VISION_MODELS.eco;
   if (!hasKey()) throw new AiError('nokey', 'Aucune clé API Claude enregistrée.');
   const c = await getClient();
   onStatus?.('Chargement du catalogue…');
@@ -79,7 +83,7 @@ export async function analyze(img, { onStatus } = {}) {
     { type: 'text', text: 'Identify and count every piece.' },
   ];
   const params = {
-    model: VISION_MODEL, max_tokens: 64000, system: systemPrompt(basicReference() || TYPE_IDS.map((t) => `${t} = ${TYPES[t].fr}`).join('\n')),
+    model: M.id, max_tokens: 64000, system: systemPrompt(basicReference() || TYPE_IDS.map((t) => `${t} = ${TYPES[t].fr}`).join('\n')),
     messages: [{ role: 'user', content }],
     output_config: { effort: 'high', format: { type: 'json_schema', schema: SCHEMA } },
     betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
@@ -91,7 +95,7 @@ export async function analyze(img, { onStatus } = {}) {
       const api = c.beta.messages;
       r = api.stream ? await api.stream(params).finalMessage() : await api.create(params);
     } catch (e) { throw explain(e); }
-    track(r.usage);
+    track(r.usage, M.price);
     if (r.stop_reason !== 'schema_enforcement_failed') break;
   }
   if (r.stop_reason === 'refusal') throw new AiError('refusal', 'Claude n\'a pas pu analyser cette photo. Essaie une autre photo.');

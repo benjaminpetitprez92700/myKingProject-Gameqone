@@ -30,6 +30,7 @@ import { playPianoIntro } from './piano/intro.js';
 import { mountFoot } from './foot/game.js';
 import { playFootIntro } from './foot/intro.js';
 import { mountBrick } from './brick/game.js';
+import { playBrickIntro } from './brick/intro.js';
 import { playSong, setMusicOn, isMusicOn } from './music.js';
 import { fx, setPrefs, unlockAudio, audio } from './fx.js';
 
@@ -660,6 +661,8 @@ function openEnglish() {
 // ---------- Bâtisseur de briques ----------
 let brick = null;
 function openBrick() {
+  let seen = false; try { seen = sessionStorage.getItem('kga.brickIntro') === '1'; sessionStorage.setItem('kga.brickIntro', '1'); } catch (e) {}
+  if (!seen) playBrickIntro({ fx });
   brick?.stop();
   brick = mountBrick({ root: $('bkBody'), fx, name: prof().name, getData: () => prof().brick, saveData: (d) => store.updateProfile(prof().id, { brick: d }) });
 }

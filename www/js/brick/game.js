@@ -4,7 +4,7 @@ import { TYPES, TYPE_IDS, COLORS, COLOR_IDS, CATS, key, unkey, pieceName } from 
 import { MODELS, cleanName } from './models.js';
 import { plan, bestPlan, invTotal } from './plan.js';
 import { Viewer, partIcon, planThumb } from './render.js';
-import { prepare, analyze, hasKey, visionCost } from './vision.js';
+import { prepare, analyze, hasKey, visionCost, VISION_MODELS } from './vision.js';
 import { setKey, testKey } from '../english/ai.js';
 import { loadCatalog, frName, catIcon, catName } from './catalog.js';
 
@@ -83,7 +83,7 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
       <label class="btn ghost bk-file">🖼️ Galerie<input type="file" accept="image/*" multiple hidden></label></div>
       <div class="bk-photos"></div>
       <button class="btn primary bk-analyze" style="display:none">🔍 Analyser les photos</button>
-      <p class="muted small bk-cost">Coût indicatif : environ 0,10 à 0,30 $ par photo sur ton compte Anthropic${visionCost() ? ` · total déjà dépensé : ${visionCost().toFixed(2)} $` : ''}.</p>
+      <p class="muted small bk-cost">Mode ${VISION_MODELS[S.mode || 'eco'].label} : environ ${VISION_MODELS[S.mode || 'eco'].cost} par photo sur ton compte Anthropic${visionCost() ? ` · total déjà dépensé : ${visionCost().toFixed(2)} $` : ''}.</p>
       <div class="bk-result"></div>`;
     root.querySelectorAll('.bk-file input').forEach((inp) => (inp.onchange = async () => {
       for (const f of inp.files) { const ph = { id: Math.random(), st: 'prep' }; S.photos.push(ph); draw(); try { ph.img = await prepare(f); ph.st = 'wait'; } catch (e) { ph.st = 'err'; ph.err = 'Image illisible'; } draw(); }
@@ -94,7 +94,7 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
     const draw = () => {
       const box = root.querySelector('.bk-photos'); if (!box) return;
       box.innerHTML = S.photos.map((p, i) => `<div class="bk-ph ${p.st}">${p.img ? `<img src="${p.img.thumb}">` : '<div class="bk-ph-empty"></div>'}
-        <span>${{ prep: '⏳ Préparation…', wait: '🕓 Prête', run: '🔍 Analyse…', ok: `✅ ${p.n} pièces`, err: '⚠️ ' + esc(p.err || 'Erreur') }[p.st]}</span>
+        <span>${{ prep: '⏳ Préparation…', wait: '🕓 Prête', run: '🔍 Analyse…', ok: `✅ ${p.n} pièces${p.mode === 'pro' ? ' · précis' : ''}`, err: '⚠️ ' + esc(p.err || 'Erreur') }[p.st]}</span>
         ${S.busy ? '' : `<button data-rm="${i}">✕</button>`}${p.st === 'err' && p.img && !S.busy ? `<button class="bk-retry" data-re="${i}">↻</button>` : ''}</div>`).join('');
       box.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { S.photos.splice(+b.dataset.rm, 1); draw(); }));
       box.querySelectorAll('[data-re]').forEach((b) => (b.onclick = () => { S.photos[+b.dataset.re].st = 'wait'; run(); }));
@@ -108,7 +108,7 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
       const worker = async () => {
         while (queue.length) {
           const p = queue.shift(); p.st = 'run'; draw();
-          try { p.res = await analyze(p.img); p.n = p.res.pieces.reduce((a, b) => a + b.count, 0); p.st = 'ok'; fx?.tick?.(); }
+          try { p.mode = S.mode || 'eco'; p.res = await analyze(p.img, { mode: p.mode }); p.n = p.res.pieces.reduce((a, b) => a + b.count, 0); p.st = 'ok'; fx?.tick?.(); }
           catch (e) { p.st = 'err'; p.err = e.message; }
           draw();
         }
@@ -139,6 +139,7 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
         ${R.hidden ? `<p class="muted small">Environ ${R.hidden} pièce(s) semblent cachées sous d'autres : refais une photo après les avoir étalées.</p>` : ''}
         ${R.advice.length ? `<p class="muted small">💡 ${R.advice.map(esc).join(' ')}</p>` : ''}
         <p class="muted small">Vérifie et corrige avant d'ajouter :</p>
+        ${S.photos.some((p) => p.st === 'ok' && p.mode !== 'pro') ? `<div class="bk-note"><b>🔬 Pas assez de pièces trouvées ?</b> L'analyse a été faite en mode économique. Tu peux relancer les mêmes photos en <b>mode précis</b> (modèle plus puissant, environ ${VISION_MODELS.pro.cost} par photo).<button class="btn ghost bk-wide" data-a="pro">🔬 Réanalyser en mode précis</button></div>` : ''}
         <div class="bk-list">${listHtml(R.inv, true, R.names)}</div>
         <div class="bk-row2"><button class="btn primary" data-a="add">➕ Ajouter à mon inventaire</button>${invTotal(d.inv) ? '<button class="btn ghost" data-a="rep">♻️ Remplacer l\'inventaire</button>' : ''}</div></div>`;
       bindList(el, R.inv, () => drawResult());
@@ -148,10 +149,12 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
         Object.assign(d.pn, R.names);
         for (const [k, v] of Object.entries(R.inv)) if (v > 0) d.inv[k] = (d.inv[k] || 0) + v;
         d.scans++; invChanged(); fx?.star?.(3);
-        S.photos = []; S.result = null;
+        S.photos = []; S.result = null; S.mode = 'eco';
         go('ideas');
       };
       el.querySelector('[data-a="add"]').onclick = () => fin(false);
+      const pro = el.querySelector('[data-a="pro"]');
+      if (pro) pro.onclick = () => { S.mode = 'pro'; S.photos.forEach((p) => { if (p.st === 'ok' || p.st === 'err') p.st = 'wait'; }); fx?.tap?.(); const c = root.querySelector('.bk-cost'); if (c) c.textContent = `Mode précis : environ ${VISION_MODELS.pro.cost} par photo sur ton compte Anthropic.`; run(); };
       const rp = el.querySelector('[data-a="rep"]'); if (rp) rp.onclick = () => fin(true);
     };
     draw();
