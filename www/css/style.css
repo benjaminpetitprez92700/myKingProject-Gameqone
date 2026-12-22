@@ -1356,3 +1356,7 @@ h1, h2 { margin: 0; }
 .bk-intro.fin .bk-icount b { color: #2a1500; }
 .bk-iskip { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 10px; border: 0; border-radius: 999px; padding: 8px 14px; background: rgba(255,255,255,.12); color: #fff; font-weight: 700; }
 .bk-ititle .w { white-space: nowrap; font-weight: inherit; }
+.bk-pin { width: 34px; height: 34px; flex: none; border: 0; border-radius: 10px; background: rgba(255,255,255,.06); filter: grayscale(1); opacity: .5; }
+.bk-pin.on { filter: none; opacity: 1; background: rgba(255,90,79,.25); }
+.bk-res { color: #ffcf6b; }
+.bk-card .bk-it .bk-sm { padding: 6px 8px; }

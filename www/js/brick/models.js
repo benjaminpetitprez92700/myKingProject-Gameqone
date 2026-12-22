@@ -1,7 +1,7 @@
 // Bibliothèque de constructions. Chaque modèle décrit ses couches ; le planificateur choisit les vraies pièces.
 // Coordonnées : x vers la droite, z vers l'avant (vers le joueur), y en plaques (brique = 3).
 import { R, ring, cut, paint, art } from './plan.js';
-import { SCULPTS, sculptModel } from './sculpt.js';
+import { SCULPTS, KITS, sculptModel } from './sculpt.js';
 
 const FONT = { // police 3×5 pour les prénoms
   A: ['###', '#.#', '###', '#.#', '#.#'], B: ['##.', '#.#', '##.', '#.#', '##.'], C: ['###', '#..', '#..', '#..', '###'], D: ['##.', '#.#', '#.#', '#.#', '##.'],
@@ -357,4 +357,4 @@ export const MODELS = [
 ];
 
 // grandes sculptures 3D (jusqu'à plusieurs centaines de pièces)
-MODELS.push(...SCULPTS.map((sp) => sculptModel(sp)));
+MODELS.push(...SCULPTS.map((sp) => sculptModel(sp)), ...KITS.map((sp) => sculptModel(sp)));

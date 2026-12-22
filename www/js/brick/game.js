@@ -29,7 +29,12 @@ const DEMO = (() => {
 })();
 
 export function mountBrick({ root, fx, getData, saveData, name = '' }) {
-  const d = Object.assign({ inv: {}, pn: {}, built: [], scans: 0, text: '' }, getData() || {});
+  const d = Object.assign({ inv: {}, pn: {}, built: [], used: [], aside: {}, scans: 0, text: '' }, getData() || {});
+  // pièces réservées : constructions montées / en cours + pièces mises de côté à la main
+  const reservedBy = (withAside = true) => { const r = {}; for (const u of d.used) for (const [k, n] of Object.entries(u.parts)) r[k] = (r[k] || 0) + n; if (withAside) for (const [k, n] of Object.entries(d.aside)) r[k] = (r[k] || 0) + n; return r; };
+  const avail = (extra) => { const r = reservedBy(), a = {}; for (const [k, n] of Object.entries(d.inv)) { const v = n - (r[k] || 0) + (extra?.[k] || 0); if (v > 0) a[k] = v; } return a; };
+  const dismantle = (uid) => { d.used = d.used.filter((u) => u.uid !== uid); ideasCache = null; save(); };
+  const partsOf = (p) => { const o = {}; for (const q of p.parts) if (q.st !== 'miss') { const k = key(q.t, q.c); o[k] = (o[k] || 0) + 1; } return o; };
   const save = () => saveData({ ...d });
   const title = root.closest('.screen')?.querySelector('.bar h2');
   const setTitle = (t) => { if (title) title.textContent = t; };
@@ -180,13 +185,16 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
     if (!keys.length) return sp || '<p class="muted">Aucune pièce.</p>';
     return sp ? `<h5 class="bk-sp">🧱 Pièces pour construire <small>${keys.reduce((a, k) => a + inv[k], 0)}</small></h5>` + listInner(inv, edit, keys) + sp : listInner(inv, edit, keys);
   };
+  let invMode = false;
+  const resNote = (k) => { if (!invMode) return ''; const used = reservedBy(false)[k] || 0, as = d.aside[k] || 0; return used || as ? ` · <span class="bk-res">${used ? `🏗️ ${used} utilisée${used > 1 ? 's' : ''}` : ''}${used && as ? ', ' : ''}${as ? `📌 ${as} de côté` : ''}</span>` : ''; };
+  const pinBtn = (k) => (invMode ? `<button class="bk-pin ${d.aside[k] ? 'on' : ''}" data-pin="${k}" title="Mettre de côté">📌</button>` : '');
   const listInner = (inv, edit, keys) => {
     return CATS.map(([cat, label]) => {
       const ks = keys.filter((k) => TYPES[unkey(k).t].cat === cat).sort((a, b) => TYPE_IDS.indexOf(unkey(a).t) - TYPE_IDS.indexOf(unkey(b).t) || COLOR_IDS.indexOf(unkey(a).c) - COLOR_IDS.indexOf(unkey(b).c));
       if (!ks.length) return '';
       return `<h5>${label} <small>${ks.reduce((a, k) => a + inv[k], 0)}</small></h5>` + ks.map((k) => {
         const { t, c } = unkey(k);
-        return `<div class="bk-it"><img src="${partIcon(t, c)}" alt=""><div><b>${esc(TYPES[t].fr)}</b><small>${dot(c)}${esc(COLORS[c].fr)}</small></div>
+        return `<div class="bk-it"><img src="${partIcon(t, c)}" alt=""><div><b>${esc(TYPES[t].fr)}</b><small>${dot(c)}${esc(COLORS[c].fr)}${resNote(k)}</small></div>${pinBtn(k)}
           ${edit ? `<div class="bk-cnt"><button data-k="${k}" data-d="-1">−</button><em>${inv[k]}</em><button data-k="${k}" data-d="1">+</button></div>` : `<em class="bk-x">×${inv[k]}</em>`}</div>`;
       }).join('');
     }).join('');
@@ -198,12 +206,21 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
   // ---------- inventaire ----------
   V.inv = () => {
     setTitle('Mon inventaire');
-    const n = invTotal(d.inv);
-    root.innerHTML = `<div class="bk-invhead"><b>🧩 ${n} pièce${n > 1 ? 's' : ''}</b><div><button class="btn ghost bk-sm" data-a="clear" ${n ? '' : 'disabled'}>🗑️ Vider</button><button class="btn primary bk-sm" data-a="add">➕ Ajouter</button></div></div>
+    const n = invTotal(d.inv), nUsed = invTotal(reservedBy(false)), nAside = invTotal(d.aside), nAv = invTotal(avail());
+    invMode = true;
+    root.innerHTML = `${n ? `<div class="bk-facts"><span>✅ <b>${nAv}</b> disponibles</span>${nUsed ? `<span>🏗️ <b>${nUsed}</b> dans tes constructions</span>` : ''}${nAside ? `<span>📌 <b>${nAside}</b> mises de côté</span>` : ''}</div>` : ''}
+      ${d.used.length ? `<div class="bk-card"><h4>🏗️ Mes constructions montées</h4><p class="muted small">Leurs pièces ne sont pas proposées pour les autres idées. Démonte-les pour les récupérer.</p>${d.used.map((u) => `<div class="bk-it"><span class="bk-sico">${u.icon}</span><div><b>${esc(u.name)}</b><small>${esc(u.sizeName)} · ${invTotal(u.parts)} pièces · ${u.state === 'wip' ? '🔨 en cours' : '✅ terminée'}</small></div><button class="btn ghost bk-sm" data-book="${u.uid}">📖</button><button class="btn ghost bk-sm" data-undo="${u.uid}">🧹 Démonter</button></div>`).join('')}</div>` : ''}
+      ${n ? '<p class="muted small">📌 Touche l\'épingle d\'une pièce pour la mettre de côté : elle ne sera pas utilisée dans les idées.</p>' : ''}
+      <div class="bk-invhead"><b>🧩 ${n} pièce${n > 1 ? 's' : ''}</b><div><button class="btn ghost bk-sm" data-a="clear" ${n ? '' : 'disabled'}>🗑️ Vider</button><button class="btn primary bk-sm" data-a="add">➕ Ajouter</button></div></div>
       <div class="bk-picker" hidden></div>
       <div class="bk-list">${listHtml(d.inv, true)}</div>
       ${n ? '<button class="btn primary bk-wide" data-a="ideas">💡 Voir les idées de constructions</button>' : '<button class="btn primary bk-wide" data-a="scan">📸 Scanner mes pièces</button>'}`;
-    bindList(root.querySelector('.bk-list'), d.inv, () => { invChanged(); const y = root.scrollTop; V.inv(); root.scrollTop = y; });
+    invMode = false;
+    const reInv = () => { invChanged(); const y = root.scrollTop; V.inv(); root.scrollTop = y; };
+    bindList(root.querySelector('.bk-list'), d.inv, reInv);
+    root.querySelectorAll('[data-pin]').forEach((b) => (b.onclick = () => { const k = b.dataset.pin; if (d.aside[k]) delete d.aside[k]; else { const v = (d.inv[k] || 0) - (reservedBy(false)[k] || 0); if (v > 0) d.aside[k] = v; } fx?.tick?.(); reInv(); }));
+    root.querySelectorAll('[data-undo]').forEach((b) => (b.onclick = () => { if (confirm('Démonter cette construction et rendre ses pièces disponibles ?')) { dismantle(b.dataset.undo); fx?.tap?.(); reInv(); } }));
+    root.querySelectorAll('[data-book]').forEach((b) => (b.onclick = () => { const u = d.used.find((x) => x.uid === b.dataset.book), m = MODELS.find((x) => x.id === u?.id); if (!m) return; openBuild(plan(m, u.size, avail(u.parts), opts())); }));
     root.querySelector('[data-a="clear"]').onclick = () => { if (confirm('Vider tout l\'inventaire ?')) { d.inv = {}; invChanged(); V.inv(); } };
     const ia = root.querySelector('[data-a="ideas"]'); if (ia) ia.onclick = () => go('ideas');
     const sc = root.querySelector('[data-a="scan"]'); if (sc) sc.onclick = () => go('scan');
@@ -232,21 +249,25 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
     root.innerHTML = '<div class="bk-wait"><div class="bk-spin"></div><p>Je cherche ce que tu peux construire…</p></div>';
     if (!ideasCache) {
       const out = [];
-      for (const m of MODELS) { out.push(bestPlan(m, d.inv, opts())); await sleep(0); }
+      const A = avail(); for (const m of MODELS) { out.push(bestPlan(m, A, opts())); await sleep(0); }
       ideasCache = out.sort((a, b) => b.score - a.score || b.total - a.total);
     }
     if (stack[stack.length - 1]?.[0] !== 'ideas') return;
-    const big = ideasCache.filter((p) => p.model.sculpt), small = ideasCache.filter((p) => !p.model.sculpt);
+    const kits = ideasCache.filter((p) => p.model.kit), big = ideasCache.filter((p) => p.model.sculpt && !p.model.kit), small = ideasCache.filter((p) => !p.model.sculpt);
+    const nRes = invTotal(reservedBy());
     const can = small.filter((p) => p.stat.miss === 0), near = small.filter((p) => p.stat.miss > 0);
     const card = (p) => `<button class="bk-idea" data-m="${p.model.id}">
         <div class="bk-thumb" data-th="${p.model.id}"></div>
         <div class="bk-iinfo"><b>${p.model.icon} ${esc(p.model.name)}</b><small>${esc(p.model.sizes[p.size] || '')} · ${p.total} pièces · ${p.steps.length} étapes</small>
         ${p.stat.miss ? `<span class="bk-tag bk-miss">⚠️ ${p.stat.miss} pièce${p.stat.miss > 1 ? 's' : ''} manquante${p.stat.miss > 1 ? 's' : ''}</span>` : p.stat.color || p.stat.sub ? '<span class="bk-tag adapt">🎨 Adaptée à tes pièces</span>' : '<span class="bk-tag ok">✅ Tu as tout</span>'}
         ${d.built.includes(p.model.id) ? '<span class="bk-tag done">🏆 Déjà construite</span>' : ''}</div></button>`;
-    root.innerHTML = `${can.length ? `<h4>🛠️ Tu peux les construire <small>${can.length}</small></h4><div class="bk-ideas">${can.map(card).join('')}</div>` : ''}
+    root.innerHTML = `${nRes ? `<p class="bk-note">🔒 ${nRes} pièce${nRes > 1 ? 's sont réservées' : ' est réservée'} (constructions montées ou mises de côté) : les idées n'utilisent que tes pièces disponibles. <a href="#" data-a="inv">Gérer</a></p>` : ''}
+      ${kits.length ? `<h4>🚜 Véhicules et engins <small>${kits.length}</small></h4><p class="muted small">Formule 1, supercar, police, pompiers, tracteur, moissonneuse, pelleteuse, bulldozer, grue… inspirés des grandes gammes de boîtes. Ouvre-en un pour voir la liste des pièces de la version d'origine.</p><div class="bk-ideas">${kits.map(card).join('')}</div>` : ''}
+      ${can.length ? `<h4>🛠️ Tu peux les construire <small>${can.length}</small></h4><div class="bk-ideas">${can.map(card).join('')}</div>` : ''}
       ${big.length ? `<h4>🗿 Grandes sculptures 3D <small>${big.length}</small></h4><p class="muted small">Des modèles en volume, de 30 à plus de 800 pièces : choisis la taille selon ta collection (plus il y a de pièces, plus c'est grand et détaillé).</p><div class="bk-ideas">${big.map(card).join('')}</div>` : ''}
       ${near.length ? `<h4>🧩 Il te manque quelques pièces <small>${near.length}</small></h4><p class="muted small">Tu peux les construire quand même en remplaçant les pièces manquantes par ce que tu as.</p><div class="bk-ideas">${near.map(card).join('')}</div>` : ''}`;
     root.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { fx?.tap?.(); go('model', b.dataset.m); }));
+    const gi = root.querySelector('[data-a="inv"]'); if (gi) gi.onclick = (e) => { e.preventDefault(); go('inv'); };
     // vignettes 3D, une à une pour ne pas bloquer l'écran
     for (const p of ideasCache) {
       await sleep(16);
@@ -259,7 +280,7 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
   // ---------- fiche d'un modèle ----------
   V.model = (id) => {
     const m = MODELS.find((x) => x.id === id);
-    let p = ideasCache?.find((q) => q.model.id === id) || bestPlan(m, d.inv, opts());
+    let p = ideasCache?.find((q) => q.model.id === id) || bestPlan(m, avail(), opts());
     setTitle(`${m.icon} ${m.name}`);
     const draw = () => {
       stopViewer();
@@ -272,15 +293,32 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
         ${p.stat.sub ? `<p class="bk-note">🔁 ${p.stat.sub} pièce${p.stat.sub > 1 ? 's' : ''} remplacée${p.stat.sub > 1 ? 's' : ''} par un équivalent que tu as (ex. 3 plaques à la place d'une brique).</p>` : ''}
         ${missN ? `<p class="bk-note bk-miss">⚠️ Il te manque ${missN} pièce${missN > 1 ? 's' : ''} (en rouge dans la liste). Remplace-les par ce que tu trouves, ou essaie une autre taille.</p>` : '<p class="bk-note ok">✅ Tu as toutes les pièces nécessaires !</p>'}
         <button class="btn primary bk-wide" data-a="gather">🧺 Rassembler les pièces</button>
-        <button class="btn ghost bk-wide" data-a="build">📖 Ouvrir directement le livret</button>`;
+        <button class="btn ghost bk-wide" data-a="build">📖 Ouvrir directement le livret</button>
+        <button class="btn ghost bk-wide" data-a="orig">📋 Pièces de la version d'origine</button>`;
       viewer = new Viewer(root.querySelector('canvas')); viewer.setPlan(p); viewer.showAll();
-      root.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { p = plan(m, +b.dataset.s, d.inv, opts()); fx?.tap?.(); draw(); }));
+      root.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { p = plan(m, +b.dataset.s, avail(), opts()); fx?.tap?.(); draw(); }));
       const tx = root.querySelector('[data-a="txt"]');
-      if (tx) tx.onclick = () => { d.text = cleanName(root.querySelector('.bk-input').value); save(); ideasCache = null; p = bestPlan(m, d.inv, opts()); draw(); };
+      if (tx) tx.onclick = () => { d.text = cleanName(root.querySelector('.bk-input').value); save(); ideasCache = null; p = bestPlan(m, avail(), opts()); draw(); };
       root.querySelector('[data-a="gather"]').onclick = () => { fx?.tap?.(); go('gather', p); };
       root.querySelector('[data-a="build"]').onclick = () => { fx?.tap?.(); openBuild(p); };
+      root.querySelector('[data-a="orig"]').onclick = () => { fx?.tap?.(); go('orig', { m, size: p.size }); };
     };
     draw();
+  };
+
+  // ---------- liste des pièces de la version d'origine (couleurs prévues, sans adaptation) ----------
+  const FULL = (() => { const o = {}; for (const t of TYPE_IDS) for (const c of COLOR_IDS) o[key(t, c)] = 1e6; return o; })();
+  V.orig = ({ m, size }) => {
+    setTitle(`📋 ${m.name}`);
+    const p = plan(m, size, FULL, opts()), A = avail();
+    const rows = p.need.map((q) => ({ ...q, have: Math.min(q.n, A[key(q.t, q.c)] || 0) }));
+    const have = rows.reduce((a, q) => a + q.have, 0);
+    root.innerHTML = `<div class="bk-ghead"><b>📋 ${esc(m.name)} · ${esc(m.sizes[size] || '')}</b><p class="muted small">Pour la construire comme prévu, il te faut ces ${p.total} pièces. Tu en as déjà ${have} (${Math.round((have / p.total) * 100)} %).</p>
+      <div class="bk-bar"><i style="width:${(have / p.total) * 100}%"></i></div></div>
+      ${m.sizes.length > 1 ? `<div class="bk-seg">${m.sizes.map((s, i) => `<button data-s="${i}" class="${i === size ? 'on' : ''}">${esc(s)}</button>`).join('')}</div>` : ''}
+      <div class="bk-gather">${rows.map((q) => `<div class="bk-g ${q.have >= q.n ? 'on' : ''} ${q.have < q.n ? 'bk-miss' : ''}"><img src="${partIcon(q.t, q.c)}"><em>×${q.n}</em><small>${esc(TYPES[q.t].fr)}</small><small>${dot(q.c)}${esc(COLORS[q.c].fr)}</small>${q.have < q.n ? `<span>tu en as ${q.have}</span>` : ''}</div>`).join('')}</div>
+      <p class="muted small">Il manque des pièces ? Pas grave : la version adaptée remplace par des pièces et couleurs proches de ce que tu as.</p>`;
+    root.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { fx?.tap?.(); V.orig({ m, size: +b.dataset.s }); }));
   };
 
   // ---------- rassembler les pièces ----------
@@ -308,11 +346,14 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
     el.innerHTML = `<canvas></canvas>
       <div class="bk-btop"><button class="bk-ic" data-a="close">✕</button><div class="bk-page"><b></b><div class="bk-bar"><i></i></div></div><button class="bk-ic" data-a="all" title="Voir le modèle fini">👁️</button></div>
       <div class="bk-bbot"><div class="bk-need"></div><div class="bk-nav"><button class="bk-prev">◀</button><button class="bk-next">Suivant ▶</button></div></div>
-      <div class="bk-done"><div class="bk-dcard"><div class="bk-trophy">🏆</div><h2>Bravo !</h2><p></p><button class="btn primary" data-a="spin">🔄 Admirer ma construction</button><button class="btn ghost" data-a="ideas">💡 Autres idées</button></div></div>`;
+      <div class="bk-done"><div class="bk-dcard"><div class="bk-trophy">🏆</div><h2>Bravo !</h2><p></p><button class="btn primary" data-a="spin">🔄 Admirer ma construction</button><p class="muted small">Ses pièces restent réservées tant qu'elle est montée.</p><button class="btn ghost" data-a="undo">🧹 Je la démonte (récupérer les pièces)</button><button class="btn ghost" data-a="ideas">💡 Autres idées</button></div></div>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add('show'));
     const v = new Viewer(el.querySelector('canvas'), { auto: false }); v.setPlan(p); v.az = 0.6; v.el = 0.62;
     let i = 0; const N = p.steps.length;
+    const uid = `${p.model.id}:${p.size}`;
+    let U = d.used.find((u) => u.uid === uid);
+    const reserve = () => { if (U) return; U = { uid, id: p.model.id, size: p.size, name: p.model.name, icon: p.model.icon, sizeName: p.model.sizes[p.size] || '', parts: partsOf(p), state: 'wip', t: Date.now() }; d.used.push(U); ideasCache = null; save(); };
     const show = (anim = true) => {
       v.showStep(i, anim);
       el.querySelector('.bk-page b').textContent = `Étape ${i + 1} / ${N}`;
@@ -324,11 +365,14 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
     };
     const finish = () => {
       v.showAll(); v.auto = true;
-      if (!d.built.includes(p.model.id)) { d.built.push(p.model.id); save(); ideasCache = null; }
+      reserve(); U.state = 'built';
+      if (!d.built.includes(p.model.id)) d.built.push(p.model.id);
+      save(); ideasCache = null;
       el.querySelector(".bk-done p").textContent = `Ta construction « ${p.model.name} » est terminée : ${p.total} pièces, ${N} étapes !`;
       el.classList.add('fin'); fx?.win?.(); confetti(el);
     };
-    el.querySelector('.bk-next').onclick = () => { fx?.tap?.(); if (i < N - 1) { i++; show(); } else finish(); };
+    el.querySelector('.bk-next').onclick = () => { fx?.tap?.(); reserve(); if (i < N - 1) { i++; show(); } else finish(); };
+    el.querySelector('[data-a="undo"]').onclick = () => { fx?.tap?.(); dismantle(uid); close(true); stack = [['home']]; go('ideas'); };
     el.querySelector('.bk-prev').onclick = () => { if (i > 0) { fx?.tap?.(); i--; show(false); } };
     el.querySelector('[data-a="all"]').onmousedown = el.querySelector('[data-a="all"]').ontouchstart = () => { v.showAll(); };
     el.querySelector('[data-a="all"]').onmouseup = el.querySelector('[data-a="all"]').ontouchend = el.querySelector('[data-a="all"]').onmouseleave = () => { if (!el.classList.contains('fin')) show(false); };
