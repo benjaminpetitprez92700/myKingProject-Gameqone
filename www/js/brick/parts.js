@@ -29,9 +29,9 @@ export const COLOR_IDS = Object.keys(COLORS);
 // w × d : encombrement au sol (tenons), h : hauteur en plaques
 const T = {};
 const add = (id, fr, kind, w, d, h, cat, extra = {}) => (T[id] = { id, fr, kind, w, d, h, cat, ...extra });
-for (const [w, d] of [[1, 1], [1, 2], [1, 3], [1, 4], [1, 6], [1, 8], [2, 2], [2, 3], [2, 4], [2, 6], [2, 8]]) add(`b${w}x${d}`, `Brique ${w}×${d}`, 'brick', w, d, 3, 'brick');
-for (const [w, d] of [[1, 1], [1, 2], [1, 3], [1, 4], [1, 6], [1, 8], [2, 2], [2, 3], [2, 4], [2, 6], [2, 8], [4, 4], [4, 6], [4, 8], [6, 6], [6, 8], [8, 8], [8, 16], [16, 16]]) add(`p${w}x${d}`, w >= 8 ? `Plaque de base ${w}×${d}` : `Plaque ${w}×${d}`, 'plate', w, d, 1, 'plate');
-for (const [w, d] of [[1, 1], [1, 2], [1, 4], [2, 2]]) add(`t${w}x${d}`, `Tuile lisse ${w}×${d}`, 'tile', w, d, 1, 'tile');
+for (const [w, d] of [[1, 1], [1, 2], [1, 3], [1, 4], [1, 6], [1, 8], [1, 10], [1, 12], [2, 2], [2, 3], [2, 4], [2, 6], [2, 8], [2, 10]]) add(`b${w}x${d}`, `Brique ${w}×${d}`, 'brick', w, d, 3, 'brick');
+for (const [w, d] of [[1, 1], [1, 2], [1, 3], [1, 4], [1, 6], [1, 8], [2, 2], [2, 3], [2, 4], [1, 10], [1, 12], [2, 6], [2, 8], [2, 10], [2, 12], [2, 16], [4, 4], [4, 6], [4, 8], [4, 10], [4, 12], [6, 6], [6, 8], [6, 10], [6, 12], [6, 14], [6, 16], [8, 8], [8, 16], [16, 16]]) add(`p${w}x${d}`, w >= 8 ? `Plaque de base ${w}×${d}` : `Plaque ${w}×${d}`, 'plate', w, d, 1, 'plate');
+for (const [w, d] of [[1, 1], [1, 2], [1, 3], [1, 4], [1, 6], [1, 8], [2, 2], [2, 3], [2, 4]]) add(`t${w}x${d}`, `Tuile lisse ${w}×${d}`, 'tile', w, d, 1, 'tile');
 // pentes 45° : w = largeur le long du faîte, d = 2 (une rangée à tenons + la pente)
 for (const w of [1, 2, 4]) add(`s${w}`, `Pente 45° 2×${w}`, 'slope', w, 2, 3, 'slope');
 add('s1i', 'Pente inversée 2×1', 'slope', 1, 2, 3, 'slope', { inv: true });
@@ -54,6 +54,15 @@ export const SUBST = {
   r1: ['b1x1'], cone: ['r1', 'b1x1'], rp1: ['p1x1', 't1x1'], r2: ['b2x2'], rp2: ['p2x2'],
   t1x1: ['p1x1', 'rp1'], t1x2: ['p1x2'], t1x4: ['p1x4'], t2x2: ['p2x2'],
   s1: ['b1x2'], s2: ['b2x2'], s4: ['b2x4'], s1i: ['b1x2'], sc: ['p1x1', 't1x1'],
+};
+
+// couleurs proches (si le joueur n'a pas la bonne)
+export const NEAR = {
+  white: ['lgray', 'tan', 'trans'], lgray: ['white', 'dgray'], dgray: ['lgray', 'black'], black: ['dgray', 'dblue', 'brown'],
+  red: ['dred', 'orange', 'pink'], dred: ['red', 'brown'], orange: ['yellow', 'red', 'tan'], yellow: ['orange', 'tan', 'lime'],
+  tan: ['white', 'yellow', 'orange'], brown: ['dred', 'black', 'orange'], lime: ['green', 'yellow'], green: ['dgreen', 'lime'],
+  dgreen: ['green', 'black'], azure: ['blue', 'trans', 'white'], blue: ['dblue', 'azure'], dblue: ['blue', 'black'],
+  purple: ['pink', 'dblue', 'red'], pink: ['purple', 'red', 'white'], trans: ['azure', 'white'], transred: ['red', 'orange'],
 };
 
 export const key = (t, c) => `${t}|${c}`;

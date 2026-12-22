@@ -1338,3 +1338,6 @@ h1, h2 { margin: 0; }
 .bk-conf { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .bk-conf i { position: absolute; top: -20px; width: 10px; height: 14px; border-radius: 2px; animation: bkFall linear forwards; }
 @keyframes bkFall { to { transform: translateY(110vh) rotate(720deg); } }
+.bk-list h5.bk-sp { color: var(--text); font-size: 1rem; margin-top: 18px; }
+.bk-list h6 { margin: 10px 0 2px; font-size: .8rem; color: var(--muted); }
+.bk-sico { width: 46px; height: 46px; flex: none; display: grid; place-items: center; font-size: 1.6rem; background: rgba(255,255,255,.06); border-radius: 12px; }

@@ -6,6 +6,7 @@ import { plan, bestPlan, invTotal } from './plan.js';
 import { Viewer, partIcon, planThumb } from './render.js';
 import { prepare, analyze, hasKey, visionCost } from './vision.js';
 import { setKey, testKey } from '../english/ai.js';
+import { loadCatalog, frName, catIcon, catName } from './catalog.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -28,7 +29,7 @@ const DEMO = (() => {
 })();
 
 export function mountBrick({ root, fx, getData, saveData, name = '' }) {
-  const d = Object.assign({ inv: {}, built: [], scans: 0, text: '' }, getData() || {});
+  const d = Object.assign({ inv: {}, pn: {}, built: [], scans: 0, text: '' }, getData() || {});
   const save = () => saveData({ ...d });
   const title = root.closest('.screen')?.querySelector('.bar h2');
   const setTitle = (t) => { if (title) title.textContent = t; };
@@ -119,12 +120,16 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
     const merge = () => {
       const ok = S.photos.filter((p) => p.st === 'ok');
       if (!ok.length) { S.result = null; return; }
-      const inv = {}, others = [], advice = new Set(); let hidden = 0;
+      const inv = {}, names = {}, advice = new Set(); let hidden = 0;
       for (const p of ok) {
-        for (const q of p.res.pieces) inv[key(q.type, q.color)] = (inv[key(q.type, q.color)] || 0) + q.count;
-        others.push(...p.res.others); hidden += p.res.hidden_estimate || 0; if (p.res.advice_fr) advice.add(p.res.advice_fr);
+        for (const q of p.res.pieces) {
+          const k = q.type ? key(q.type, q.color) : key('x:' + q.part, q.color);
+          if (!q.type) names[q.part] = [q.name, q.cat];
+          inv[k] = (inv[k] || 0) + q.count;
+        }
+        hidden += p.res.hidden_estimate || 0; if (p.res.advice_fr) advice.add(p.res.advice_fr);
       }
-      S.result = { inv, others, hidden, advice: [...advice] };
+      S.result = { inv, names, hidden, advice: [...advice] };
     };
     const drawResult = () => {
       const el = root.querySelector('.bk-result'), R = S.result; if (!el) return;
@@ -134,13 +139,13 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
         ${R.hidden ? `<p class="muted small">Environ ${R.hidden} pièce(s) semblent cachées sous d'autres : refais une photo après les avoir étalées.</p>` : ''}
         ${R.advice.length ? `<p class="muted small">💡 ${R.advice.map(esc).join(' ')}</p>` : ''}
         <p class="muted small">Vérifie et corrige avant d'ajouter :</p>
-        <div class="bk-list">${listHtml(R.inv, true)}</div>
-        ${R.others.length ? `<p class="small"><b>Autres pièces vues</b> (non utilisées pour l'instant) : ${R.others.map((o) => `${esc(o.desc_fr)} ×${o.count}`).join(', ')}</p>` : ''}
+        <div class="bk-list">${listHtml(R.inv, true, R.names)}</div>
         <div class="bk-row2"><button class="btn primary" data-a="add">➕ Ajouter à mon inventaire</button>${invTotal(d.inv) ? '<button class="btn ghost" data-a="rep">♻️ Remplacer l\'inventaire</button>' : ''}</div></div>`;
       bindList(el, R.inv, () => drawResult());
       const fin = (replace) => {
         if (replace && !confirm('Remplacer tout ton inventaire actuel par ces pièces ?')) return;
         if (replace) d.inv = {};
+        Object.assign(d.pn, R.names);
         for (const [k, v] of Object.entries(R.inv)) if (v > 0) d.inv[k] = (d.inv[k] || 0) + v;
         d.scans++; invChanged(); fx?.star?.(3);
         S.photos = []; S.result = null;
@@ -153,9 +158,26 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
   };
 
   // ---------- listes de pièces ----------
-  const listHtml = (inv, edit) => {
+  const cnt = (k, inv, edit) => edit ? `<div class="bk-cnt"><button data-k="${k}" data-d="-1">−</button><em>${inv[k]}</em><button data-k="${k}" data-d="1">+</button></div>` : `<em class="bk-x">×${inv[k]}</em>`;
+  const specialHtml = (inv, edit, names = {}) => {
+    const keys = Object.keys(inv).filter((k) => inv[k] > 0 && k.startsWith('x:'));
+    if (!keys.length) return '';
+    const info = (k) => { const part = unkey(k).t.slice(2), nm = names[part] || d.pn[part] || [part, 0]; return { part, name: nm[0], cat: nm[1] || 0 }; };
+    const groups = {};
+    for (const k of keys) { const I = info(k); (groups[I.cat] = groups[I.cat] || []).push([k, I]); }
+    return `<h5 class="bk-sp">✨ Pièces spéciales <small>${keys.reduce((a, k) => a + inv[k], 0)}</small></h5><p class="muted small">Reconnues grâce au catalogue complet (${'≈'}5 600 pièces). Elles décorent tes constructions et seront de plus en plus utilisées.</p>` +
+      Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([cat, arr]) => `<h6>${catIcon(+cat)} ${esc(catName(+cat))}</h6>` + arr.map(([k, I]) => {
+        const c = unkey(k).c;
+        return `<div class="bk-it"><span class="bk-sico">${catIcon(+I.cat)}</span><div><b>${esc(frName(I.name))}</b><small>${dot(c)}${esc(COLORS[c]?.fr || c)}${/^n:/.test(I.part) ? '' : ` · n° ${esc(I.part)}`}</small></div>${cnt(k, inv, edit)}</div>`;
+      }).join('')).join('');
+  };
+  const listHtml = (inv, edit, names) => {
     const keys = Object.keys(inv).filter((k) => inv[k] > 0 && TYPES[unkey(k).t]);
-    if (!keys.length) return '<p class="muted">Aucune pièce.</p>';
+    const sp = specialHtml(inv, edit, names);
+    if (!keys.length) return sp || '<p class="muted">Aucune pièce.</p>';
+    return sp ? `<h5 class="bk-sp">🧱 Pièces pour construire <small>${keys.reduce((a, k) => a + inv[k], 0)}</small></h5>` + listInner(inv, edit, keys) + sp : listInner(inv, edit, keys);
+  };
+  const listInner = (inv, edit, keys) => {
     return CATS.map(([cat, label]) => {
       const ks = keys.filter((k) => TYPES[unkey(k).t].cat === cat).sort((a, b) => TYPE_IDS.indexOf(unkey(a).t) - TYPE_IDS.indexOf(unkey(b).t) || COLOR_IDS.indexOf(unkey(a).c) - COLOR_IDS.indexOf(unkey(b).c));
       if (!ks.length) return '';
@@ -211,13 +233,15 @@ export function mountBrick({ root, fx, getData, saveData, name = '' }) {
       ideasCache = out.sort((a, b) => b.score - a.score || b.total - a.total);
     }
     if (stack[stack.length - 1]?.[0] !== 'ideas') return;
-    const can = ideasCache.filter((p) => p.stat.miss === 0), near = ideasCache.filter((p) => p.stat.miss > 0);
+    const big = ideasCache.filter((p) => p.model.sculpt), small = ideasCache.filter((p) => !p.model.sculpt);
+    const can = small.filter((p) => p.stat.miss === 0), near = small.filter((p) => p.stat.miss > 0);
     const card = (p) => `<button class="bk-idea" data-m="${p.model.id}">
         <div class="bk-thumb" data-th="${p.model.id}"></div>
         <div class="bk-iinfo"><b>${p.model.icon} ${esc(p.model.name)}</b><small>${esc(p.model.sizes[p.size] || '')} · ${p.total} pièces · ${p.steps.length} étapes</small>
         ${p.stat.miss ? `<span class="bk-tag bk-miss">⚠️ ${p.stat.miss} pièce${p.stat.miss > 1 ? 's' : ''} manquante${p.stat.miss > 1 ? 's' : ''}</span>` : p.stat.color || p.stat.sub ? '<span class="bk-tag adapt">🎨 Adaptée à tes pièces</span>' : '<span class="bk-tag ok">✅ Tu as tout</span>'}
         ${d.built.includes(p.model.id) ? '<span class="bk-tag done">🏆 Déjà construite</span>' : ''}</div></button>`;
     root.innerHTML = `${can.length ? `<h4>🛠️ Tu peux les construire <small>${can.length}</small></h4><div class="bk-ideas">${can.map(card).join('')}</div>` : ''}
+      ${big.length ? `<h4>🗿 Grandes sculptures 3D <small>${big.length}</small></h4><p class="muted small">Des modèles en volume, de 30 à plus de 800 pièces : choisis la taille selon ta collection (plus il y a de pièces, plus c'est grand et détaillé).</p><div class="bk-ideas">${big.map(card).join('')}</div>` : ''}
       ${near.length ? `<h4>🧩 Il te manque quelques pièces <small>${near.length}</small></h4><p class="muted small">Tu peux les construire quand même en remplaçant les pièces manquantes par ce que tu as.</p><div class="bk-ideas">${near.map(card).join('')}</div>` : ''}`;
     root.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { fx?.tap?.(); go('model', b.dataset.m); }));
     // vignettes 3D, une à une pour ne pas bloquer l'écran

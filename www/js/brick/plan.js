@@ -1,6 +1,6 @@
 // Planificateur : transforme la description d'un modèle (zones à remplir, pièces précises, rangées de pentes)
 // en une liste de pièces réelles choisies dans l'inventaire du joueur, puis en étapes de montage.
-import { TYPES, TYPE_IDS, COLORS, COLOR_IDS, SUBST, key, rectSizes } from './parts.js';
+import { TYPES, TYPE_IDS, COLORS, COLOR_IDS, SUBST, NEAR, key, rectSizes } from './parts.js';
 
 const KIND_H = { brick: 3, plate: 1, tile: 1 };
 
@@ -83,6 +83,7 @@ export function plan(model, size, inv, opts = {}) {
   const has = (t, c) => (stock[key(t, c)] || 0) > 0;
   const take = (t, c) => { stock[key(t, c)]--; };
   const altColor = (t, want) => {
+    for (const c of NEAR[want] || []) if ((stock[key(t, c)] || 0) > 0) return c; // une couleur proche d'abord
     let best = null, bn = 0;
     for (const c of COLOR_IDS) { const n = stock[key(t, c)] || 0; if (n > bn && c !== want) { bn = n; best = c; } }
     return best;
