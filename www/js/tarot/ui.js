@@ -95,7 +95,7 @@ export function mountTarot({ root, modal, getGame, saveGame, defaultNames, fx, c
           <h4>Résultat</h4><div class="tr-big tr-won">${seg('won', [[1, '✅ Gagné'], [0, '❌ Perdu']])}</div>
           <h4>Points ${r.won ? 'gagnés' : 'perdus'} <small>(touche un nombre ou tape l'écart exact, arrondi à la dizaine : 4,5 → 0 ; 5 → 10)</small></h4>
           <div class="pts-row"><input type="text" inputmode="decimal" autocomplete="off" placeholder="ex : 12" value="${r.gap ? String(r.gap).replace('.', ',') : ''}" id="trPts"><span>points</span></div>
-          <div class="pts-chips">${[0, 10, 20, 30, 40, 50, 60, 70, 80, 90].map((v) => `<button data-gap="${v}" class="${r.gap === v ? 'sel' : ''}">${v}</button>`).join('')}</div>
+          <div class="pts-chips">${[0, 10, 20, 30, 40, 50].map((v) => `<button data-gap="${v}" class="${r.gap === v ? 'sel' : ''}">${v}</button>`).join('')}</div>
           <details class="tr-annonces" ${annOpen || nAnn() ? 'open' : ''}><summary>➕ Annonces <small>(petit au bout, poignées, misères, chelem${nAnn() ? ` · ${nAnn()} choisie(s)` : ''} — tout se cumule)</small></summary>
           <h4>Petit au bout <small>(qui l'a mené au bout ? +${PETIT_AU_BOUT * (P.length - 1)} / −${PETIT_AU_BOUT} les autres)</small></h4>${seg('petit', [['none', 'Personne'], ...P.map((p, i) => [i, esc(p)])], 'players')}
           <h4>Poignées et misères <small>(touche pour changer · poignée : simple +${HOUSE_POIGNEES.simple * (P.length - 1)}, double +${HOUSE_POIGNEES.double * (P.length - 1)}, triple +${HOUSE_POIGNEES.triple * (P.length - 1)} · misère +${MISERE * (P.length - 1)} / −${MISERE} les autres, deux misères possibles)</small></h4>
