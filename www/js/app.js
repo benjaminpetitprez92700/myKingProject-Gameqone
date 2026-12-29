@@ -33,6 +33,7 @@ import { mountBrick } from './brick/game.js';
 import { playBrickIntro } from './brick/intro.js';
 import { mountSkel } from './skel/game.js';
 import { playSkelIntro } from './skel/intro.js';
+import { mountPaie } from './paie/ui.js';
 import { playSong, setMusicOn, isMusicOn } from './music.js';
 import { fx, setPrefs, unlockAudio, audio } from './fx.js';
 
@@ -47,6 +48,12 @@ const ART = {
     <rect x="86" y="40" width="48" height="30" rx="3" fill="url(#bkr)"/>${[0, 1].map((i) => `<rect x="${92 + i * 24}" y="32" width="14" height="9" rx="2" fill="#f05050"/>`).join('')}
     <rect x="98" y="14" width="24" height="26" rx="3" fill="url(#bky)"/><rect x="103" y="6" width="14" height="9" rx="2" fill="#ffe27a"/>
     <text x="30" y="52" font-size="26">📸</text><text x="170" y="52" font-size="24">📖</text></svg>`,
+  paie: `<svg viewBox="0 0 220 120"><defs><linearGradient id="pag" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f2a5c"/><stop offset="1" stop-color="#3b5bdb"/></linearGradient></defs>
+    <rect width="220" height="120" rx="12" fill="url(#pag)"/>
+    <g class="bob"><rect x="70" y="14" width="74" height="94" rx="5" fill="#fff" transform="rotate(-6 107 61)"/><rect x="80" y="10" width="74" height="94" rx="5" fill="#f6f7fc"/>
+    <rect x="80" y="10" width="74" height="16" rx="5" fill="#1f2a5c"/>${[0, 1, 2, 3, 4].map((i) => `<rect x="88" y="${34 + i * 11}" width="${38 - (i % 2) * 12}" height="5" rx="2" fill="#c9cfe0"/><rect x="132" y="${34 + i * 11}" width="16" height="5" rx="2" fill="#8aa0e8"/>`).join('')}
+    <rect x="110" y="90" width="38" height="9" rx="2" fill="#ffe27a"/></g>
+    <text x="24" y="56" font-size="26">🎸</text><text x="170" y="52" font-size="24">💶</text><polyline points="160,100 172,88 184,94 200,72" fill="none" stroke="#ffd34a" stroke-width="4" stroke-linecap="round"/></svg>`,
   skel: `<svg viewBox="0 0 220 120"><defs><linearGradient id="skg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1030"/><stop offset="1" stop-color="#1f3a2a"/></linearGradient></defs>
     <rect width="220" height="120" rx="12" fill="url(#skg)"/><circle cx="182" cy="28" r="14" fill="#f8f1d2"/>
     <rect x="0" y="98" width="220" height="22" fill="#2c6b3a" opacity=".55"/>
@@ -133,6 +140,7 @@ const GAMES = [
   { id: 'golfcards', name: 'Cartes Cachées', tag: 'Le moins de points gagne (Golf)', cls: 'g-golfcards', badge: 'NOUVEAU' },
   { id: 'tower', name: 'Défense du Royaume', tag: '30 niveaux · 6 mondes · 8 armes', cls: 'g-tower', badge: 'NOUVEAU' },
   { id: 'stratego', name: 'Guerre Éclair', tag: '3D · 48 figurines · 4 niveaux d\'ordi · en ligne', cls: 'g-stratego', badge: 'NOUVEAU' },
+  { id: 'paie', name: 'Fiche de paye', tag: 'Bulletins des musiciens · AEM · Congés Spectacles · DSN · AFDAS · bilans', cls: 'g-paie wide', badge: 'NOUVEAU' },
   { id: 'skel', name: 'Os & Flèches', tag: 'Squelette archer contre zombies · vagues · duel à 2 · shop de skins', cls: 'g-skel wide', badge: 'NOUVEAU' },
   { id: 'brick', name: 'Bâtisseur de briques', tag: 'Photographie tes briques, construis avec maquette 3D et livret', cls: 'g-brick wide', badge: 'NOUVEAU' },
   { id: 'foot', name: 'Foot Royal', tag: 'Baby-foot 3D : tire tes figurines, marque, fais chanter le stade !', cls: 'g-foot wide', badge: 'NOUVEAU' },
@@ -168,7 +176,7 @@ function songFor(id) {
   if (id === 'scr-arena' && curArena === 'tower') return ['tower', 'td_terres', 'td_foret', 'td_cite', 'td_pirates', 'td_mines'][TD_LEVELS[arenaOpts?.level]?.world || 0];
   if (id === 'scr-arena') return curArena === 'chess' ? 'chess' : (curArena === 'golfcards' || curArena === 'rami') ? 'billard' : curArena === 'island' ? 'golf' : curArena;
   if (id === 'scr-tarot') return 'billard';
-  if (id === 'scr-english' || id === 'scr-piano' || id === 'scr-foot' || id === 'scr-brick' || id === 'scr-skel') return null;
+  if (id === 'scr-english' || id === 'scr-piano' || id === 'scr-foot' || id === 'scr-brick' || id === 'scr-skel' || id === 'scr-paie') return null;
   if (id === 'scr-quiz') return quizKind === 'dictee' ? null : 'golf';
   return 'menu';
 }
@@ -219,6 +227,7 @@ function back() {
   if (cur === 'scr-piano') { if (piano?.back()) return true; piano?.stop(); }
   if (cur === 'scr-foot') { if (foot?.back()) return true; foot?.stop(); }
   if (cur === 'scr-brick') { if (brick?.back()) return true; brick?.stop(); }
+  if (cur === 'scr-paie' && paie?.back()) return true;
   if (cur === 'scr-skel') { if (skel?.back()) return true; skel?.stop(); }
   if (stack.length <= 1) return false;
   stack.pop();
@@ -471,6 +480,7 @@ $('gameGrid').onclick = (e) => {
   else if (id === 'foot') { show('scr-foot'); openFoot(); }
   else if (id === 'brick') { show('scr-brick'); openBrick(); }
   else if (id === 'skel') { show('scr-skel'); openSkel(); }
+  else if (id === 'paie') { show('scr-paie'); openPaie(); }
   else if (id === 'stratego') { try { sessionStorage.setItem('kga.noIntro', '1'); } catch (e) {} location.href = `eclair/index.html?from=arena&name=${encodeURIComponent(prof().name)}`; }
   else {
     curArena = id; show('scr-mode');
@@ -672,6 +682,11 @@ function openEnglish() {
 }
 
 // ---------- Bâtisseur de briques ----------
+let paie = null;
+function openPaie() {
+  const K = 'kga.paie';
+  paie = mountPaie({ root: $('paBody'), fx, getData: () => { try { return JSON.parse(localStorage.getItem(K)); } catch (e) { return null; } }, saveData: (d) => { try { localStorage.setItem(K, JSON.stringify(d)); } catch (e) {} } });
+}
 let skel = null;
 function openSkel() {
   let seen = false; try { seen = sessionStorage.getItem('kga.skelIntro') === '1'; sessionStorage.setItem('kga.skelIntro', '1'); } catch (e) {}
