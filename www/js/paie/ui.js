@@ -1,5 +1,5 @@
 // Fiche de paye — interface : tableau de bord (dossiers par mois), création de fiches, documents, reporting, réglages.
-import { DEFAULT_RATES, computeFiche, eur, pct, dFR, monthKey, monthName, weekKey, r2 } from './calc.js';
+import { DEFAULT_RATES, migrateRates, computeFiche, eur, pct, dFR, monthKey, monthName, weekKey, r2 } from './calc.js';
 import { bulletin, aem, bordereauCS, afdas, dsnRecap, dsnFile, dsnTotals } from './docs.js';
 import { toPDF, toHTML, saveFiles } from './pdf.js';
 
@@ -14,7 +14,7 @@ function demo() {
   const F = (date, sal, montant, extra = {}) => ({ id: uid(), demo: true, date, debut: date, fin: date, paiement: date, salarie: sal, mode: 'net', montant, cachets: 1, emploi: sal === 'demo-lea' ? 'Guitariste' : 'Batteur', spectacle: 'Concert', lieu: 'Salle Exemple, Paris', objet: '', ...extra });
   return {
     emp: { raison: 'Les Nuits Sonores Productions (fictif)', siret: '12345678900012', ape: '9001Z', licence: 'PLATESV-R-2023-000123', convention: 'Spectacle vivant privé (IDCC 3090)', idcc: '3090', adresse: '12 rue des Lilas', cp: '75011', ville: 'Paris', urssaf: 'URSSAF Île-de-France', audiens: 'AUD-000000', cs: 'CS-000000', afdas: 'AF-000000', contact: 'Benjamin', email: 'contact@exemple.fr', tel: '06 00 00 00 00' },
-    salaries: [lea, hugo], reduit: true, rates: DEFAULT_RATES.map((x) => ({ ...x })), dsnNorme: 'P27V01', dsnReel: false, demo: true,
+    salaries: [lea, hugo], reduit: true, abattement: 20, rates: DEFAULT_RATES.map((x) => ({ ...x })), dsnNorme: 'P27V01', dsnReel: false, demo: true,
     fiches: [
       F('2027-01-06', 'demo-lea', 300, { spectacle: 'Concert du Nouvel An', lieu: 'Le Petit Théâtre, Paris' }),
       F('2026-12-12', 'demo-hugo', 250, { spectacle: 'Soirée jazz' }),
@@ -29,7 +29,7 @@ function demo() {
 export function mountPaie({ root, fx, getData, saveData }) {
   let S = getData();
   if (!S || !S.emp) S = demo();
-  S.fiches = S.fiches || []; S.salaries = S.salaries || []; S.rates = S.rates || DEFAULT_RATES.map((x) => ({ ...x }));
+  S.fiches = S.fiches || []; S.salaries = S.salaries || []; migrateRates(S); if (S.abattement == null) S.abattement = 20;
   const save = () => saveData(JSON.parse(JSON.stringify(S)));
   save();
   const stack = [];
@@ -235,9 +235,10 @@ export function mountPaie({ root, fx, getData, saveData }) {
       <details class="pa-folder" open><summary><span>🏢 Employeur</span><small>${esc(S.emp.raison || 'à compléter')}</small></summary><div class="pa-form">${EMP.map(([k, l]) => `<label class="${['raison', 'adresse', 'convention', 'licence'].includes(k) ? 'full' : ''}">${l}<input data-emp="${k}" value="${esc(S.emp[k] || '')}"></label>`).join('')}</div></details>
       <details class="pa-folder" open><summary><span>🎸 Musiciens</span><small>${S.salaries.length}</small></summary><div class="pa-flist">${S.salaries.map((s) => `<button class="pa-fiche" data-s="${s.id}"><b>${esc(salName(s))}</b><span>${esc(s.emploi || '')} · PAS ${pct(s.tauxPAS || 0)}</span><em>✏️</em></button>`).join('')}</div><button class="btn" data-a="addsal">➕ Ajouter un musicien</button></details>
       <details class="pa-folder"><summary><span>📊 Taux de cotisations</span><small>indicatifs, à vérifier</small></summary>
+        <label class="pa-check">Abattement forfaitaire frais professionnels (musiciens 20 %, 0 = sans) <input type="number" min="0" max="30" step="1" data-a="abatt" value="${S.abattement ?? 20}" style="width:70px"> %</label>
         <label class="pa-check"><input type="checkbox" data-a="reduit" ${S.reduit !== false ? 'checked' : ''}> Taux réduit « artistes du spectacle » (70 % des cotisations de sécurité sociale)</label>
         <div class="pd-tw"><table class="pd-t pa-rates"><thead><tr><th></th><th>Cotisation</th><th class="r">Salarié %</th><th class="r">Employeur %</th></tr></thead><tbody>
-        ${S.rates.map((x, i) => `<tr><td><input type="checkbox" data-on="${i}" ${x.on !== false ? 'checked' : ''}></td><td>${esc(x.label)}${x.r ? ' <small>(r)</small>' : ''}</td><td class="r"><input type="number" step="0.01" data-rs="${i}" value="${x.sal}"></td><td class="r"><input type="number" step="0.01" data-rp="${i}" value="${x.pat}"></td></tr>`).join('')}
+        ${S.rates.map((x, i) => `<tr><td><input type="checkbox" data-on="${i}" ${x.on !== false ? 'checked' : ''}></td><td>${esc(x.label)}${x.r ? ' <small>(r)</small>' : ''}${x.ab ? ' <small>(abattement)</small>' : ''}</td><td class="r"><input type="number" step="0.01" data-rs="${i}" value="${x.sal}"></td><td class="r"><input type="number" step="0.01" data-rp="${i}" value="${x.pat}"></td></tr>`).join('')}
         </tbody></table></div><button class="btn ghost" data-a="resetrates">↺ Remettre les taux par défaut</button></details>
       <details class="pa-folder"><summary><span>📤 DSN</span><small>${S.dsnReel ? 'mode réel' : 'mode test'}</small></summary><div class="pa-form">
         <label>Version de la norme<input data-k="dsnNorme" value="${esc(S.dsnNorme || 'P27V01')}"></label>
@@ -248,6 +249,7 @@ export function mountPaie({ root, fx, getData, saveData }) {
     root.querySelectorAll('[data-rp]').forEach((i) => (i.oninput = () => { S.rates[+i.dataset.rp].pat = +i.value || 0; save(); }));
     root.querySelectorAll('[data-on]').forEach((i) => (i.onchange = () => { S.rates[+i.dataset.on].on = i.checked; save(); }));
     root.querySelector('[data-a="reduit"]').onchange = (e) => { S.reduit = e.target.checked; save(); };
+    root.querySelector('[data-a="abatt"]').oninput = (e) => { S.abattement = Math.max(0, Math.min(30, +e.target.value || 0)); save(); };
     root.querySelector('[data-a="reel"]').onchange = (e) => { S.dsnReel = e.target.checked; save(); };
     root.querySelector('[data-k="dsnNorme"]').oninput = (e) => { S.dsnNorme = e.target.value.trim(); save(); };
     root.querySelector('[data-a="resetrates"]').onclick = () => { S.rates = DEFAULT_RATES.map((x) => ({ ...x })); save(); V.settings(); };

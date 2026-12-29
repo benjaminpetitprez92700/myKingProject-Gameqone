@@ -1,7 +1,7 @@
 // Fiche de paye — contenu des documents : bulletin, AEM, bordereau Congés Spectacles, DSN mensuelle, bordereau AFDAS.
 import { computeFiche, eur, pct, dFR, monthKey, monthName, MOIS, r2 } from './calc.js';
 
-const ORG = { maladie: 'URSSAF', atmp: 'URSSAF', vieilP: 'URSSAF', vieilD: 'URSSAF', af: 'URSSAF', fnal: 'URSSAF', csa: 'URSSAF', csgd: 'URSSAF', csgn: 'URSSAF', crds: 'URSSAF', chom: 'France Travail Spectacle', ags: 'France Travail Spectacle', rc: 'Audiens (retraite)', ceg: 'Audiens (retraite)', cs: 'Congés Spectacles', cfp: 'AFDAS' };
+const ORG = { maladie: 'URSSAF', atmp: 'URSSAF', vieilP: 'URSSAF', vieilD: 'URSSAF', af: 'URSSAF', fnal: 'URSSAF', csa: 'URSSAF', csgd: 'URSSAF', csgn: 'URSSAF', crds: 'URSSAF', chom: 'France Travail Spectacle', ags: 'France Travail Spectacle', rc: 'Audiens (retraite)', ceg: 'Audiens (retraite)', cs: 'Congés Spectacles', cfp: 'AFDAS', fnas: 'FNAS / FCAP (via Audiens)', fcap: 'FNAS / FCAP (via Audiens)', cmb: 'CMB (médecine du travail)' };
 const empLines = (E) => [E.raison || 'Employeur', [E.adresse, [E.cp, E.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '), `SIRET ${E.siret || '—'} · APE ${E.ape || '—'}`, `Licence ${E.licence || '—'}`];
 const salName = (s) => [s.prenom, (s.nom || '').toUpperCase()].filter(Boolean).join(' ') || 'Salarié';
 const period = (f) => (f.fin && f.fin !== (f.debut || f.date) ? `du ${dFR(f.debut || f.date)} au ${dFR(f.fin)}` : `le ${dFR(f.date)}`);
@@ -25,6 +25,7 @@ export function bulletin(f, S) {
     { t: 'kv', cols: [[['Convention collective', E.convention || '—'], ['N° Audiens', E.audiens || '—']], [['N° Congés Spectacles', E.cs || '—'], ['N° salarié Congés Spectacles', s.cs || '—']]] },
     { t: 'h', text: 'Rémunération' },
     { t: 'table', head: ['Élément', 'Nombre', 'Taux / base', 'Montant'], w: [50, 14, 18, 18], align: ['', 'r', 'r', 'r'], rows: [[`Cachet${n > 1 ? 's' : ''} artiste musicien`, String(n), eur(c.brut / n), eur(c.brut)]], foot: ['Salaire brut', '', '', eur(c.brut)] },
+    ...(c.abatt ? [{ t: 'p', small: true, text: `Abattement forfaitaire pour frais professionnels de ${pct(c.abatt * 100)} appliqué à la base des cotisations de sécurité sociale (base ${eur(r2(c.brut * (1 - c.abatt)))}), avec l’accord du salarié. Non appliqué à la CSG/CRDS, à l’assurance chômage, à la retraite complémentaire, aux Congés Spectacles, à l’AFDAS, au FNAS, au FCAP ni au CMB.` }] : []),
     { t: 'h', text: 'Cotisations et contributions sociales' },
     { t: 'table', head: ['Cotisation', 'Base', 'Taux sal.', 'Part salarié', 'Taux pat.', 'Part employeur'], w: [40, 12, 10, 13, 11, 14], align: ['', 'r', 'r', 'r', 'r', 'r'], rows, group, foot: ['Total des cotisations', '', '', eur(c.totS), '', eur(c.totP)] },
     { t: 'total', rows: [['Salaire brut', eur(c.brut)], ['Net à payer avant impôt', eur(c.netAI)], ['Net imposable', eur(c.netImposable)], [`Prélèvement à la source (${pct(c.tauxPAS)})`, eur(c.pas)], ['NET À PAYER', eur(c.netPaye), true], ['Coût total pour l’employeur', eur(c.cout)]] },
