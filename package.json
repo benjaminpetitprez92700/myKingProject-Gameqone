@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "verify": "node tools/verify-levels.mjs",
+    "verify": "node tools/verify-levels.mjs && node tools/verify-paie.mjs",
     "serve": "npx --yes http-server www -p 8080 -c-1",
     "sync": "npx cap sync"
   },

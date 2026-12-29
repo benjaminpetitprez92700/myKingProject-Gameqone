@@ -16,10 +16,11 @@ function cw(ch, bold) {
   const w = c >= 32 && c <= 126 ? HW[c - 32] : 556;
   return bold ? w * 1.06 : w;
 }
-export const textW = (s, size, bold) => [...String(s)].reduce((a, ch) => a + cw(ch, bold), 0) * size / 1000;
+export const textW = (s, size, bold) => [...String(s).replace(/[−≤≥⚠→✓✔]/g, (c) => SUBST[c])].reduce((a, ch) => a + cw(ch, bold), 0) * size / 1000;
+const SUBST = { '−': '-', '≤': '<=', '≥': '>=', '⚠': '(!)', '→': '->', '✓': 'v', '✔': 'v' };
 function enc(s) {
   let o = '';
-  for (const ch of String(s)) {
+  for (const ch of String(s).replace(/[−≤≥⚠→✓✔]/g, (c) => SUBST[c])) {
     let c = CP[ch] ?? ch.charCodeAt(0);
     if (c > 255) c = 63;
     const x = String.fromCharCode(c);

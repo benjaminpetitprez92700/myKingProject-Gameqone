@@ -1488,3 +1488,7 @@ h1, h2 { margin: 0; }
 .pd-tot { margin: 10px 0 8px auto; max-width: 360px; border: 1px solid #c9cfe0; border-radius: 6px; background: #f6f7fc; padding: 4px; }
 .pd-tot div { display: flex; justify-content: space-between; padding: 4px 6px; font-size: 12px; } .pd-tot div.s { background: #ffe27a; border-radius: 4px; font-size: 14px; font-weight: 800; }
 .pd-p { margin: 6px 0; font-size: 11.5px; } .pd-p.sm { font-size: 10px; color: #5a5f75; }
+.pa-note { font-size: 12px; opacity: .75; margin: 6px 0; line-height: 1.4; }
+.pa-live .full { grid-column: 1 / -1; color: #ffe27a; }
+.pa-fiche span b { font-size: 14px; }
+.pa-root .pa-form input[type=checkbox], .pa-check input[type=checkbox] { width: 20px !important; height: 20px; flex: none; padding: 0; }
