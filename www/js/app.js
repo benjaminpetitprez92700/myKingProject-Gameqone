@@ -31,6 +31,8 @@ import { mountFoot } from './foot/game.js';
 import { playFootIntro } from './foot/intro.js';
 import { mountBrick } from './brick/game.js';
 import { playBrickIntro } from './brick/intro.js';
+import { mountSkel } from './skel/game.js';
+import { playSkelIntro } from './skel/intro.js';
 import { playSong, setMusicOn, isMusicOn } from './music.js';
 import { fx, setPrefs, unlockAudio, audio } from './fx.js';
 
@@ -45,6 +47,14 @@ const ART = {
     <rect x="86" y="40" width="48" height="30" rx="3" fill="url(#bkr)"/>${[0, 1].map((i) => `<rect x="${92 + i * 24}" y="32" width="14" height="9" rx="2" fill="#f05050"/>`).join('')}
     <rect x="98" y="14" width="24" height="26" rx="3" fill="url(#bky)"/><rect x="103" y="6" width="14" height="9" rx="2" fill="#ffe27a"/>
     <text x="30" y="52" font-size="26">📸</text><text x="170" y="52" font-size="24">📖</text></svg>`,
+  skel: `<svg viewBox="0 0 220 120"><defs><linearGradient id="skg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1030"/><stop offset="1" stop-color="#1f3a2a"/></linearGradient></defs>
+    <rect width="220" height="120" rx="12" fill="url(#skg)"/><circle cx="182" cy="28" r="14" fill="#f8f1d2"/>
+    <rect x="0" y="98" width="220" height="22" fill="#2c6b3a" opacity=".55"/>
+    <g transform="translate(52 100)" stroke="#5b5243" stroke-width="1.2" fill="#ece6d2"><ellipse cx="0" cy="-64" rx="13" ry="12"/><rect x="-8" y="-55" width="16" height="7" rx="3"/><ellipse cx="-5" cy="-65" rx="3.6" ry="4" fill="#1d1813"/><ellipse cx="5" cy="-65" rx="3.6" ry="4" fill="#1d1813"/><circle cx="-5" cy="-65" r="1.4" fill="#ff5a3c" stroke="none"/><circle cx="5" cy="-65" r="1.4" fill="#ff5a3c" stroke="none"/>
+    <path d="M0 -46 V -16 M-12 -40 Q0 -44 12 -40 M-11 -34 Q0 -38 11 -34 M-10 -28 Q0 -32 10 -28 M-6 -14 L-8 0 M6 -14 L8 0 M-14 -46 L-24 -72 M14 -46 L20 -70" fill="none" stroke="#ece6d2" stroke-width="4" stroke-linecap="round"/>
+    <path d="M-28 -78 Q0 -104 26 -78" fill="none" stroke="#7a4f28" stroke-width="3.5"/></g>
+    <path d="M60 18 L150 50" stroke="#c9ced6" stroke-width="2.5"/><path d="M150 50 l-9 -1 l5 -6 z" fill="#c9ced6"/>
+    <g transform="translate(168 96)"><rect x="-12" y="-58" width="24" height="24" rx="5" fill="#79b54a" stroke="#4e7f2b"/><rect x="-8" y="-50" width="6" height="5" fill="#111"/><rect x="2" y="-50" width="6" height="5" fill="#111"/><rect x="-13" y="-34" width="26" height="28" fill="#2f9aa8"/><rect x="-12" y="-6" width="10" height="8" fill="#3a3f8a"/><rect x="2" y="-6" width="10" height="8" fill="#3a3f8a"/><path d="M-13 -30 L-26 -20 M13 -30 L26 -20" stroke="#79b54a" stroke-width="6" stroke-linecap="round"/></g></svg>`,
   foot: `<svg viewBox="0 0 220 120"><defs><linearGradient id="fpg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8a35"/><stop offset="1" stop-color="#1c5a22"/></linearGradient></defs>
     <path d="M40 20 L180 20 L210 110 L10 110 Z" fill="url(#fpg)" stroke="#6a3d1c" stroke-width="5"/>
     <path d="M25 65 L195 65" stroke="#fff" stroke-width="2" opacity=".85"/><ellipse cx="110" cy="65" rx="26" ry="10" fill="none" stroke="#fff" stroke-width="2" opacity=".85"/>
@@ -123,6 +133,7 @@ const GAMES = [
   { id: 'golfcards', name: 'Cartes Cachées', tag: 'Le moins de points gagne (Golf)', cls: 'g-golfcards', badge: 'NOUVEAU' },
   { id: 'tower', name: 'Défense du Royaume', tag: '30 niveaux · 6 mondes · 8 armes', cls: 'g-tower', badge: 'NOUVEAU' },
   { id: 'stratego', name: 'Guerre Éclair', tag: '3D · 48 figurines · 4 niveaux d\'ordi · en ligne', cls: 'g-stratego', badge: 'NOUVEAU' },
+  { id: 'skel', name: 'Os & Flèches', tag: 'Squelette archer contre zombies · vagues · duel à 2 · shop de skins', cls: 'g-skel wide', badge: 'NOUVEAU' },
   { id: 'brick', name: 'Bâtisseur de briques', tag: 'Photographie tes briques, construis avec maquette 3D et livret', cls: 'g-brick wide', badge: 'NOUVEAU' },
   { id: 'foot', name: 'Foot Royal', tag: 'Baby-foot 3D : tire tes figurines, marque, fais chanter le stade !', cls: 'g-foot wide', badge: 'NOUVEAU' },
   { id: 'piano', name: 'Piano Royal', tag: 'Joue librement ou apprends Mozart, Beethoven… · 6 sons', cls: 'g-piano wide', badge: 'NOUVEAU' },
@@ -157,7 +168,7 @@ function songFor(id) {
   if (id === 'scr-arena' && curArena === 'tower') return ['tower', 'td_terres', 'td_foret', 'td_cite', 'td_pirates', 'td_mines'][TD_LEVELS[arenaOpts?.level]?.world || 0];
   if (id === 'scr-arena') return curArena === 'chess' ? 'chess' : (curArena === 'golfcards' || curArena === 'rami') ? 'billard' : curArena === 'island' ? 'golf' : curArena;
   if (id === 'scr-tarot') return 'billard';
-  if (id === 'scr-english' || id === 'scr-piano' || id === 'scr-foot' || id === 'scr-brick') return null;
+  if (id === 'scr-english' || id === 'scr-piano' || id === 'scr-foot' || id === 'scr-brick' || id === 'scr-skel') return null;
   if (id === 'scr-quiz') return quizKind === 'dictee' ? null : 'golf';
   return 'menu';
 }
@@ -208,6 +219,7 @@ function back() {
   if (cur === 'scr-piano') { if (piano?.back()) return true; piano?.stop(); }
   if (cur === 'scr-foot') { if (foot?.back()) return true; foot?.stop(); }
   if (cur === 'scr-brick') { if (brick?.back()) return true; brick?.stop(); }
+  if (cur === 'scr-skel') { if (skel?.back()) return true; skel?.stop(); }
   if (stack.length <= 1) return false;
   stack.pop();
   show(stack[stack.length - 1], false);
@@ -458,6 +470,7 @@ $('gameGrid').onclick = (e) => {
   else if (id === 'piano') { show('scr-piano'); openPiano(); }
   else if (id === 'foot') { show('scr-foot'); openFoot(); }
   else if (id === 'brick') { show('scr-brick'); openBrick(); }
+  else if (id === 'skel') { show('scr-skel'); openSkel(); }
   else if (id === 'stratego') { try { sessionStorage.setItem('kga.noIntro', '1'); } catch (e) {} location.href = `eclair/index.html?from=arena&name=${encodeURIComponent(prof().name)}`; }
   else {
     curArena = id; show('scr-mode');
@@ -659,6 +672,13 @@ function openEnglish() {
 }
 
 // ---------- Bâtisseur de briques ----------
+let skel = null;
+function openSkel() {
+  let seen = false; try { seen = sessionStorage.getItem('kga.skelIntro') === '1'; sessionStorage.setItem('kga.skelIntro', '1'); } catch (e) {}
+  skel?.stop();
+  skel = mountSkel({ root: $('skBody'), fx, getData: () => prof().skel, saveData: (d) => store.updateProfile(prof().id, { skel: d }), replayIntro: () => playSkelIntro({ fx, onDone: () => skel?.resumeMusic() }) });
+  if (!seen) playSkelIntro({ fx, onDone: () => skel?.resumeMusic() });
+}
 let brick = null;
 function openBrick() {
   let seen = false; try { seen = sessionStorage.getItem('kga.brickIntro') === '1'; sessionStorage.setItem('kga.brickIntro', '1'); } catch (e) {}
