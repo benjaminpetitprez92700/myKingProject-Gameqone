@@ -10,17 +10,19 @@ const today = () => new Date().toISOString().slice(0, 10);
 // données fictives de démonstration (à remplacer par les vraies dans les réglages)
 const EMP_DEFAULT = { idcc: '3090', effectif: 3, atmp: 1.3, tauxReduit: true, dfs: true, reducMaladie: true, apprentissage: false, aecs: false };
 function demo() {
-  const lea = { id: 'demo-lea', type: 'artiste', metier: 'musicien', accordDFS: true, cadre: false, prenom: 'Léa', nom: 'Martin', nir: '2 90 05 75 111 222 33', naissance: '1990-05-12', adresse: '8 rue des Musiciens', cp: '75011', ville: 'Paris', emploi: 'Guitariste', pcs: '354b', tauxPAS: 0, matricule: 'M001', cs: 'CS-100245' };
+  const lea = { id: 'demo-lea', type: 'artiste', metier: 'musicien', accordDFS: true, cadre: false, prenom: 'Léa', nom: 'Martin', nir: '2 90 05 75 111 222 33', naissance: '1990-05-12', adresse: '8 rue des Musiciens', cp: '75011', ville: 'Paris', emploi: 'Guitariste', pcs: '354b', tauxPAS: '', matricule: 'M001', cs: 'CS-100245' };
   const hugo = { id: 'demo-hugo', type: 'artiste', metier: 'musicien', accordDFS: true, cadre: false, prenom: 'Hugo', nom: 'Bernard', nir: '1 88 11 69 123 456 78', naissance: '1988-11-03', adresse: '3 quai du Jazz', cp: '69002', ville: 'Lyon', emploi: 'Batteur', pcs: '354b', tauxPAS: 3.5, matricule: 'M002', cs: 'CS-100877' };
-  const sam = { id: 'demo-sam', type: 'technicien', metier: 'aucun', cadre: false, prenom: 'Sam', nom: 'Petit', nir: '1 95 02 75 222 333 44', naissance: '1995-02-20', adresse: '5 rue du Son', cp: '93100', ville: 'Montreuil', emploi: 'Technicien son', pcs: '637c', tauxPAS: 0, matricule: 'T001', cs: 'CS-200311' };
-  const F = (date, sal, montant, extra = {}) => ({ id: uid(), demo: true, date, debut: date, fin: date, paiement: date, salarie: sal, mode: 'net', montant, cachets: 1, jours: 1, cddCourt: true, emploi: { 'demo-lea': 'Guitariste', 'demo-hugo': 'Batteur', 'demo-sam': 'Technicien son' }[sal], spectacle: 'Concert', lieu: 'Salle Exemple, Paris', objet: '', ...extra });
+  const sam = { id: 'demo-sam', type: 'technicien', metier: 'aucun', cadre: false, prenom: 'Sam', nom: 'Petit', nir: '1 95 02 75 222 333 44', naissance: '1995-02-20', adresse: '5 rue du Son', cp: '93100', ville: 'Montreuil', emploi: 'Technicien son', pcs: '637c', tauxPAS: '', matricule: 'T001', cs: 'CS-200311' };
+  const ana = { id: 'demo-ana', type: 'artiste', metier: 'musicien', accordDFS: true, cadre: false, a1: true, nonResident: true, prenom: 'Ana', nom: 'Silva', nir: '', naissance: '1992-07-08', adresse: 'Rua das Flores 12', cp: '1200-195', ville: 'Lisboa (Portugal)', emploi: 'Chanteuse', pcs: '354b', tauxPAS: '', matricule: 'E001', cs: '' };
+  const F = (date, sal, montant, extra = {}) => ({ id: uid(), demo: true, date, debut: date, fin: date, paiement: date, salarie: sal, mode: 'net', montant, cachets: 1, jours: 1, cddCourt: true, emploi: { 'demo-lea': 'Guitariste', 'demo-hugo': 'Batteur', 'demo-sam': 'Technicien son', 'demo-ana': 'Chanteuse' }[sal], spectacle: 'Concert', lieu: 'Salle Exemple, Paris', objet: '', ...extra });
   return {
     emp: { ...EMP_DEFAULT, raison: 'Les Nuits Sonores Productions (fictif)', siret: '12345678900012', ape: '9001Z', licence: 'PLATESV-R-2023-000123', adresse: '12 rue des Lilas', cp: '75011', ville: 'Paris', urssaf: 'URSSAF Île-de-France', audiens: 'AUD-000000', cs: 'CS-000000', afdas: 'AF-000000', contact: 'Benjamin', email: 'contact@exemple.fr', tel: '06 00 00 00 00' },
-    salaries: [lea, hugo, sam], over: {}, dsnNorme: 'P27V01', dsnReel: false, demo: true, v: 2,
+    salaries: [lea, hugo, sam, ana], over: {}, dsnNorme: 'P27V01', dsnReel: false, demo: true, v: 3,
     fiches: [
       F('2027-01-06', 'demo-lea', 300, { spectacle: 'Concert du Nouvel An', lieu: 'Le Petit Théâtre, Paris' }),
       F('2027-01-06', 'demo-sam', 220, { cachets: 0, heures: 10, spectacle: 'Concert du Nouvel An', lieu: 'Le Petit Théâtre, Paris' }),
       F('2026-12-12', 'demo-hugo', 250, { spectacle: 'Soirée jazz' }),
+      F('2026-12-12', 'demo-ana', 350, { spectacle: 'Soirée jazz' }),
       F('2026-12-20', 'demo-lea', 520, { cachets: 2, jours: 2, debut: '2026-12-19', fin: '2026-12-20', spectacle: 'Festival d’hiver' }),
       F('2026-12-20', 'demo-sam', 380, { cachets: 0, heures: 18, jours: 2, debut: '2026-12-19', fin: '2026-12-20', spectacle: 'Festival d’hiver' }),
       F('2026-11-15', 'demo-hugo', 180, { spectacle: 'Bal populaire' }),
@@ -34,9 +36,9 @@ export function mountPaie({ root, fx, getData, saveData }) {
   let S = getData();
   if (!S || !S.emp) S = demo();
   S.fiches = S.fiches || []; S.salaries = S.salaries || []; S.over = S.over || {};
-  if (S.v !== 2) { // ancienne version : nouveaux réglages officiels
+  if (S.v !== 3) { // ancienne version : nouveaux réglages officiels
     if (S.demo) S = demo();
-    else { S.emp = { ...EMP_DEFAULT, ...S.emp }; delete S.rates; delete S.reduit; delete S.abattement; S.salaries.forEach((x) => { x.type = x.type || 'artiste'; x.metier = x.metier || 'musicien'; if (x.accordDFS == null) x.accordDFS = true; }); S.v = 2; }
+    else { S.emp = { ...EMP_DEFAULT, ...S.emp }; delete S.rates; delete S.reduit; delete S.abattement; S.v = 3; S.salaries.forEach((x) => { x.type = x.type || 'artiste'; x.metier = x.metier || 'musicien'; if (x.accordDFS == null) x.accordDFS = true; }); }
   }
   const save = () => saveData(JSON.parse(JSON.stringify(S)));
   save();
@@ -89,7 +91,7 @@ export function mountPaie({ root, fx, getData, saveData }) {
     on('[data-a="dsn"]', () => go('month', cur));
     on('[data-a="afdas"]', () => go('afdas', +year));
     on('[data-a="settings"]', () => go('settings'));
-    on('[data-a="cleardemo"]', () => { if (!confirm('Effacer toutes les données fictives (employeur, salariés, fiches) ?')) return; S = { emp: { ...EMP_DEFAULT }, salaries: [], fiches: [], over: {}, dsnNorme: 'P27V01', dsnReel: false, v: 2 }; save(); go('settings', null, false); });
+    on('[data-a="cleardemo"]', () => { if (!confirm('Effacer toutes les données fictives (employeur, salariés, fiches) ?')) return; S = { emp: { ...EMP_DEFAULT }, salaries: [], fiches: [], over: {}, dsnNorme: 'P27V01', dsnReel: false, v: 3 }; save(); go('settings', null, false); });
     on('[data-f]', (b) => go('fiche', { id: b.dataset.f, tab: 'bul' }));
     on('[data-month]', (b) => go('month', b.dataset.month));
     on('[data-zip]', (b) => downloadMonth(b.dataset.zip));
@@ -123,7 +125,7 @@ export function mountPaie({ root, fx, getData, saveData }) {
         <label class="full">Montant
           <div class="pa-seg"><button type="button" data-m="net" class="${f.mode !== 'brut' ? 'on' : ''}">Net à payer</button><button type="button" data-m="brut" class="${f.mode === 'brut' ? 'on' : ''}">Brut</button></div>
           <input type="number" min="0" step="0.01" inputmode="decimal" name="montant" value="${f.montant ?? ''}" class="pa-amount"></label>
-        <label>Taux prélèvement à la source (%)<input type="number" min="0" step="0.1" name="tauxPAS" value="${f.tauxPAS ?? sal(f.salarie).tauxPAS ?? 0}"></label>
+        <label>Taux PAS pour cette fiche (%) <small>(vide = taux du salarié ou grille par défaut)</small><input type="number" min="0" step="0.1" name="tauxPAS" value="${f.tauxPAS ?? ''}" placeholder="auto"></label>
         <label>Date de paiement<input type="date" name="paiement" value="${f.paiement || f.date}"></label>
         <label class="full">Spectacle<input name="spectacle" value="${esc(f.spectacle || '')}" placeholder="Concert du Nouvel An"></label>
         <label>Lieu<input name="lieu" value="${esc(f.lieu || '')}"></label>
@@ -133,12 +135,12 @@ export function mountPaie({ root, fx, getData, saveData }) {
       <div class="pa-frow"><button class="btn ghost" data-a="cancel">Annuler</button><button class="btn primary" data-a="ok">💾 Enregistrer</button></div>`;
     const q = (n) => root.querySelector(`[name="${n}"]`);
     const showType = () => { const a = isArt(sal(q('salarie').value)); root.querySelector('.pa-art').style.display = a ? '' : 'none'; root.querySelector('.pa-tech').style.display = a ? 'none' : ''; };
-    const read = () => { for (const n of ['date', 'fin', 'salarie', 'emploi', 'cachets', 'heures', 'jours', 'montant', 'tauxPAS', 'paiement', 'spectacle', 'lieu', 'objet']) f[n] = q(n).value; f.cddCourt = q('cddCourt').checked; const a = isArt(sal(f.salarie)); f.cachets = a ? Math.max(1, +f.cachets || 1) : 0; f.heures = a ? 0 : Math.max(0.5, +f.heures || 1); f.jours = Math.max(1, +f.jours || 1); f.montant = +f.montant || 0; f.tauxPAS = +f.tauxPAS || 0; f.debut = f.date; if (!f.fin || f.fin < f.date) f.fin = f.date; if (!f.paiement) f.paiement = f.date; };
-    const live = () => { read(); const c = computeFiche(f, S); root.querySelector('.pa-live').innerHTML = `${c.abattement ? `<div class="full"><small>Abattement ${pct(c.tDfs)} : base ${eur(c.baseAb)}</small></div>` : ''}${c.bar.provisoire ? `<div class="full"><small>⚠ barème ${c.bar.year} provisoire (plafonds 2026)</small></div>` : ''}<div><small>Brut</small><b>${eur(c.brut)}</b></div><div><small>Cotisations salarié</small><b>${eur(c.totS)}</b></div><div class="s"><small>Net à payer</small><b>${eur(c.netPaye)}</b></div><div><small>Coût employeur</small><b>${eur(c.cout)}</b></div>`; };
+    const read = () => { for (const n of ['date', 'fin', 'salarie', 'emploi', 'cachets', 'heures', 'jours', 'montant', 'tauxPAS', 'paiement', 'spectacle', 'lieu', 'objet']) f[n] = q(n).value; f.cddCourt = q('cddCourt').checked; const a = isArt(sal(f.salarie)); f.cachets = a ? Math.max(1, +f.cachets || 1) : 0; f.heures = a ? 0 : Math.max(0.5, +f.heures || 1); f.jours = Math.max(1, +f.jours || 1); f.montant = +f.montant || 0; f.tauxPAS = f.tauxPAS === '' ? '' : +f.tauxPAS || 0; f.debut = f.date; if (!f.fin || f.fin < f.date) f.fin = f.date; if (!f.paiement) f.paiement = f.date; };
+    const live = () => { read(); const c = computeFiche(f, S); root.querySelector('.pa-live').innerHTML = `${c.abattement ? `<div class="full"><small>Abattement ${pct(c.tDfs)} : base ${eur(c.baseAb)}</small></div>` : ''}${c.bar.provisoire ? `<div class="full"><small>⚠ barème ${c.bar.year} provisoire (plafonds 2026)</small></div>` : ''}<div class="full"><small>${c.pasMode === 'rs182' ? `Retenue à la source non-résident 15 % : ${eur(c.pas)}` : c.pasMode === 'exo' ? 'Pas de retenue (convention fiscale)' : c.pasMode === 'defaut' ? `Impôt : taux par défaut ${pct(c.tauxPAS)} (grille, après abattement contrat court)` : `Impôt : taux transmis ${pct(c.tauxPAS)}`}${c.a1 ? ' · Formulaire A1 : pas de cotisations sociales françaises' : ''}</small></div><div><small>Brut</small><b>${eur(c.brut)}</b></div><div><small>Cotisations salarié</small><b>${eur(c.totS)}</b></div><div class="s"><small>Net à payer</small><b>${eur(c.netPaye)}</b></div><div><small>Coût employeur</small><b>${eur(c.cout)}</b></div>`; };
     let lastDate = f.date;
     q('date').addEventListener('input', () => { if (!q('paiement').value || q('paiement').value === lastDate) q('paiement').value = q('date').value; lastDate = q('date').value; });
     root.querySelectorAll('input,select').forEach((i) => i.addEventListener('input', live));
-    q('salarie').onchange = () => { if (q('salarie').value === '__new') { go('salarie', null); return; } const s = sal(q('salarie').value); q('emploi').value = s.emploi || q('emploi').value; q('tauxPAS').value = s.tauxPAS ?? 0; showType(); live(); };
+    q('salarie').onchange = () => { if (q('salarie').value === '__new') { go('salarie', null); return; } const s = sal(q('salarie').value); q('emploi').value = s.emploi || q('emploi').value; showType(); live(); };
     root.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { tap(); f.mode = b.dataset.m; root.querySelectorAll('[data-m]').forEach((x) => x.classList.toggle('on', x === b)); live(); }));
     root.querySelector('[data-a="cancel"]').onclick = () => { tap(); back(); };
     root.querySelector('[data-a="ok"]').onclick = () => {
@@ -255,7 +257,7 @@ export function mountPaie({ root, fx, getData, saveData }) {
         <label>Taux accidents du travail (%) <small>(notification Urssaf)</small><input type="number" step="0.01" data-emp="atmp" value="${esc(E.atmp ?? 1.3)}"></label>
         ${OPTS.map(([k, l]) => `<label class="pa-check"><input type="checkbox" data-opt="${k}" ${E[k] !== false && (E[k] || ['tauxReduit', 'dfs', 'reducMaladie'].includes(k)) ? 'checked' : ''}> ${l}</label>`).join('')}
       </div></details>
-      <details class="pa-folder" open><summary><span>🎤 Salariés</span><small>${S.salaries.filter(isArt).length} artiste(s) · ${S.salaries.filter((x) => !isArt(x)).length} technicien(s)</small></summary><div class="pa-flist">${S.salaries.map((x) => `<button class="pa-fiche" data-s="${x.id}"><b>${isArt(x) ? '🎤' : '🎛️'}</b><span><b>${esc(salName(x))}</b><br>${isArt(x) ? 'Artiste' : 'Technicien'}${x.cadre ? ' cadre' : ''} · ${esc(x.emploi || '')} · PAS ${pct(x.tauxPAS || 0)}</span><em>✏️</em></button>`).join('')}</div><button class="btn" data-a="addsal">➕ Ajouter un artiste ou un technicien</button></details>
+      <details class="pa-folder" open><summary><span>🎤 Salariés</span><small>${S.salaries.filter(isArt).length} artiste(s) · ${S.salaries.filter((x) => !isArt(x)).length} technicien(s)</small></summary><div class="pa-flist">${S.salaries.map((x) => `<button class="pa-fiche" data-s="${x.id}"><b>${isArt(x) ? '🎤' : '🎛️'}</b><span><b>${esc(salName(x))}</b><br>${isArt(x) ? 'Artiste' : 'Technicien'}${x.cadre ? ' cadre' : ''} · ${esc(x.emploi || '')} · ${x.a1 ? '🌍 A1 · ' : ''}${x.nonResident ? 'non-résident · ' : ''}PAS ${x.tauxPAS === '' || x.tauxPAS == null ? 'par défaut' : pct(+x.tauxPAS)}</span><em>✏️</em></button>`).join('')}</div><button class="btn" data-a="addsal">➕ Ajouter un artiste ou un technicien</button></details>
       <details class="pa-folder"><summary><span>📊 Barèmes et taux</span><small>barème ${b.year}${b.provisoire ? ' provisoire' : ''}</small></summary>
         <p class="pa-note">Plafond de la Sécurité sociale ${eur(b.pssMois)} / mois, ${eur(b.pssJour)} / jour, ${eur(b.pssHeure)} / heure · SMIC ${eur(b.smicH)} / h · Congés Spectacles ${pct(b.csAvril)} · abattement musiciens ${b.dfs.musicien} %, comédiens et danseurs ${b.dfs.dramatique} % (plafond ${eur(b.dfsPlafond)} / an). Sources : Audiens Paramètres 2026, Unédic, Afdas.</p>
         <p class="pa-note">Taux de droit commun (le taux réduit artistes ×0,7 s’applique automatiquement aux lignes marquées « 70 % »). Laisse vide pour garder le taux officiel, ou tape ton taux pour le remplacer.</p>
@@ -283,7 +285,7 @@ export function mountPaie({ root, fx, getData, saveData }) {
     root.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { tap(); go('salarie', b.dataset.s); }));
     root.querySelector('[data-a="demo"]').onclick = () => { if (!confirm('Remplacer toutes tes données par la démo fictive ?')) return; S = demo(); save(); V.settings(); };
   };
-  const SAL = [['prenom', 'Prénom'], ['nom', 'Nom'], ['emploi', 'Emploi (instrument, poste)'], ['nir', 'N° de sécurité sociale'], ['naissance', 'Date de naissance', 'date'], ['matricule', 'Matricule'], ['adresse', 'Adresse'], ['cp', 'Code postal'], ['ville', 'Ville'], ['cs', 'N° Congés Spectacles du salarié'], ['tauxPAS', 'Taux prélèvement à la source (%)', 'number'], ['pcs', 'Code PCS-ESE (354b musicien, 637c technicien)']];
+  const SAL = [['prenom', 'Prénom'], ['nom', 'Nom'], ['emploi', 'Emploi (instrument, poste)'], ['nir', 'N° de sécurité sociale'], ['naissance', 'Date de naissance', 'date'], ['matricule', 'Matricule'], ['adresse', 'Adresse'], ['cp', 'Code postal'], ['ville', 'Ville'], ['cs', 'N° Congés Spectacles du salarié'], ['tauxPAS', 'Taux PAS transmis par les impôts (%) — vide = grille par défaut', 'number'], ['pcs', 'Code PCS-ESE (354b musicien, 637c technicien)']];
   V.salarie = (id) => {
     const s0 = id ? S.salaries.find((x) => x.id === id) : null, s = s0 ? { ...s0 } : { id: uid(), type: 'artiste', metier: 'musicien', accordDFS: true, cadre: false, emploi: 'Musicien', pcs: '354b', tauxPAS: 0 };
     root.innerHTML = `<h3 class="pa-title">${s0 ? '✏️ Modifier le salarié' : '➕ Nouveau salarié'}</h3>
@@ -292,6 +294,9 @@ export function mountPaie({ root, fx, getData, saveData }) {
         <label class="pa-check"><input type="checkbox" data-b="cadre" ${s.cadre ? 'checked' : ''}> Cadre (retraite et prévoyance cadres, APEC)</label>
         <label class="full">Métier pour l’abattement frais professionnels<select data-k="metier">${Object.entries(METIERS_DFS).map(([k, m]) => `<option value="${k}" ${(s.metier || 'aucun') === k ? 'selected' : ''}>${m.label}</option>`).join('')}</select></label>
         <label class="pa-check"><input type="checkbox" data-b="accordDFS" ${s.accordDFS !== false ? 'checked' : ''}> Le salarié a donné son accord écrit pour l’abattement</label>
+        <label class="pa-check"><input type="checkbox" data-b="a1" ${s.a1 ? 'checked' : ''}> 🌍 Formulaire A1 fourni (reste affilié à la sécurité sociale de son pays : pas de cotisations URSSAF, chômage, retraite ni CSG/CRDS en France)</label>
+        <label class="pa-check"><input type="checkbox" data-b="nonResident" ${s.nonResident ? 'checked' : ''}> Domicilié fiscalement hors de France (retenue à la source de 15 % sur le brut − 10 %, art. 182 A bis CGI ; pas de CSG/CRDS)</label>
+        <label class="pa-check"><input type="checkbox" data-b="conventionExo" ${s.conventionExo ? 'checked' : ''}> Convention fiscale : pas d’imposition en France (pas de retenue)</label>
         ${SAL.map(([k, l, ty]) => `<label class="${['adresse'].includes(k) ? 'full' : ''}">${l}<input data-k="${k}" type="${ty || 'text'}" value="${esc(s[k] ?? '')}"></label>`).join('')}</div>
       <div class="pa-frow">${s0 ? '<button class="btn danger" data-a="del">🗑️ Supprimer</button>' : ''}<button class="btn primary" data-a="ok">💾 Enregistrer</button></div>`;
     root.querySelectorAll('[data-g="type"] button').forEach((bt) => (bt.onclick = () => {
@@ -300,7 +305,7 @@ export function mountPaie({ root, fx, getData, saveData }) {
       if (s.type === 'technicien') { m.value = 'aucun'; if (!pcs.value || pcs.value === '354b') pcs.value = '637c'; } else { if (m.value === 'aucun') m.value = 'musicien'; if (!pcs.value || pcs.value === '637c') pcs.value = '354b'; }
     }));
     root.querySelector('[data-a="ok"]').onclick = () => {
-      root.querySelectorAll('[data-k]').forEach((i) => (s[i.dataset.k] = i.dataset.k === 'tauxPAS' ? +i.value || 0 : i.value.trim()));
+      root.querySelectorAll('[data-k]').forEach((i) => (s[i.dataset.k] = i.dataset.k === 'tauxPAS' ? (i.value === '' ? '' : +i.value || 0) : i.value.trim()));
       root.querySelectorAll('[data-b]').forEach((i) => (s[i.dataset.b] = i.checked));
       if (!s.nom && !s.prenom) { toast('Indique au moins un nom'); return; }
       if (s0) Object.assign(s0, s); else S.salaries.push(s);

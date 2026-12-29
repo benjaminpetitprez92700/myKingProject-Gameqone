@@ -20,6 +20,11 @@ export const BAREMES = {
   // 2027 : seuls les taux d'abattement sont publiés (Audiens) ; PSS, SMIC et autres taux repris de 2026 en attendant les barèmes officiels
   2027: { ...B2026, year: 2027, provisoire: true, dfs: { musicien: 14, dramatique: 15 } },
 };
+// Prélèvement à la source : grille des taux par défaut (métropole et hors de France, à compter du 1er mai 2026, BOI-BAREME-000037)
+// et abattement « contrats courts » (CDD ≤ 2 mois) = moitié du SMIC mensuel net imposable : 748 € au 1er janvier 2026, 766 € au 1er juin 2026
+export const PAS_GRILLE = [[1635, 0], [1698, 0.5], [1807, 1.3], [1928, 2.1], [2060, 2.9], [2170, 3.5], [2315, 4.1], [2738, 5.3], [3135, 7.5], [3571, 9.9], [4019, 11.9], [4690, 13.8], [5624, 15.8], [7037, 17.9], [8789, 20], [12200, 24], [16523, 28], [25937, 33], [55558, 38], [Infinity, 43]];
+export const pasAbattement = (iso) => (iso >= '2026-06-01' ? 766 : 748);
+export const tauxDefaut = (base) => PAS_GRILLE.find(([lim]) => base < lim)[1];
 export const DFS_TABLE = { 2023: [20, 25], 2024: [19, 23], 2025: [18, 21], 2026: [16, 18], 2027: [14, 15], 2028: [12, 12], 2029: [9, 9], 2030: [6, 6], 2031: [3, 3], 2032: [0, 0] };
 export function bareme(year) {
   const y = +year; const known = Object.keys(BAREMES).map(Number).sort();
@@ -74,6 +79,7 @@ export const COTIS = {
   fnas: { g: 'Branche', org: 'Audiens', label: 'FNAS (activités sociales)', s: 0, p: 1.45 },
   fcap: { g: 'Branche', org: 'Audiens', label: 'FCAP (paritarisme)', s: 0, p: 0.25 },
   csgd: { g: 'CSG / CRDS', org: 'URSSAF', label: 'CSG déductible de l’impôt sur le revenu', s: 6.8, p: 0 },
+  maladieNR: { g: 'Santé', org: 'URSSAF', label: 'Maladie part salariale des non-résidents (sans CSG/CRDS)', s: 5.5, p: 0, red: true },
   csgn: { g: 'CSG / CRDS', org: 'URSSAF', label: 'CSG et CRDS non déductibles', s: 2.9, p: 0, nd: true },
 };
 // taux de retraite / prévoyance / santé selon le profil (Audiens 2026)
@@ -84,11 +90,14 @@ const PREV = { nc: { s: 0.12, p: 0.34, sante: 0.77 }, cadre: { s: 0.12, p: 0.88,
 function annual(f, S) {
   const y = f.date.slice(0, 4);
   const prev = (S.fiches || []).filter((x) => x.salarie === f.salarie && x.id !== f.id && x.date.slice(0, 4) === y && (x.date < f.date || (x.date === f.date && x.id < f.id)));
-  let base = 0, abatt = 0;
-  for (const x of prev) { const c = calc(x, S, null, true); base += c.baseAb; abatt += c.abattement; }
-  return { base, abatt };
+  let base = 0, abatt = 0, moisNI = 0;
+  for (const x of prev) { const c = calc(x, S, null, true); base += c.baseAb; abatt += c.abattement; if (x.date.slice(0, 7) === f.date.slice(0, 7)) moisNI += c.netImposable; }
+  return { base, abatt, moisNI };
 }
 
+// formulaire A1 : maintien au régime de sécurité sociale du pays d'origine (règlement UE 883/2004) — pas de cotisations
+// URSSAF, chômage, retraite complémentaire ni CSG/CRDS en France ; restent dues : Congés Spectacles, Afdas, médecine du travail (Audiens)
+const A1_SKIP = new Set(['maladie', 'maladieNR', 'vieilD', 'vieilP', 'af', 'atmp', 'fnal', 'csa', 'dialogue', 'apprent', 'chom', 'majchom', 'ags', 'rcT1', 'rcT2', 'cegT1', 'cegT2', 'cet', 'apec', 'prev', 'prevTB', 'sante', 'csgd', 'csgn']);
 const salOf = (S, id) => (S.salaries || []).find((x) => x.id === id) || {};
 const rate = (S, id, k) => { const o = S.over?.[id]; return o && o[k] !== undefined && o[k] !== '' ? +o[k] : COTIS[id][k]; };
 
@@ -99,10 +108,12 @@ function calc(f, S, brutOverride, light = false) {
   const jours = Math.max(1, +f.jours || +f.cachets || 1);
   const heures = artiste ? Math.max(1, +f.cachets || 1) * 12 : Math.max(1, +f.heures || jours * 8);
   const B = r2(brutOverride ?? (+f.montant || 0));
-  const ctx = light ? { base: 0, abatt: 0 } : annual(f, S);
+  const ctx = light ? { base: 0, abatt: 0, moisNI: 0 } : annual(f, S);
+  // salarié étranger : formulaire A1 (sécurité sociale du pays d'origine) et/ou non-résident fiscal
+  const a1 = !!s.a1, nonRes = !!s.nonResident;
   // --- DFS (abattement forfaitaire pour frais professionnels)
   const met = METIERS_DFS[s.metier || (artiste ? 'musicien' : 'aucun')] || METIERS_DFS.aucun;
-  let tDfs = met.k && s.accordDFS !== false && E.dfs !== false ? bar.dfs[met.k] || 0 : 0;
+  let tDfs = !s.a1 && met.k && s.accordDFS !== false && E.dfs !== false ? bar.dfs[met.k] || 0 : 0;
   let abattement = 0;
   if (tDfs) {
     abattement = Math.min(r2((B * tDfs) / 100), Math.max(0, bar.dfsPlafond - ctx.abatt));
@@ -125,6 +136,8 @@ function calc(f, S, brutOverride, light = false) {
   const L = [];
   const add = (id, base, opts = {}) => {
     if (S.over?.[id]?.off) return;
+    if (a1 && A1_SKIP.has(id)) return;
+    if (nonRes && !a1 && (id === 'csgd' || id === 'csgn')) return;
     const c = COTIS[id];
     let sal = opts.s ?? rate(S, id, 's'), pat = opts.p ?? rate(S, id, 'p');
     if (c.red && k !== 1) { sal = r2(sal * k); pat = r2(pat * k); } // taux réduits arrondis à 2 décimales (comme Audiens)
@@ -133,6 +146,7 @@ function calc(f, S, brutOverride, light = false) {
     L.push({ id, group: c.g, org: c.org, label: opts.label || c.label, baseAmt: base, sal: r2(sal * 1000) / 1000, pat: r2(pat * 1000) / 1000, mS: r2((base * sal) / 100), mP: r2((base * pat) / 100), nd: !!c.nd });
   };
   // URSSAF
+  if (nonRes && !a1) add('maladieNR', Ba);
   add('maladie', Ba, !artiste && E.reducMaladie !== false && tauxH < 2.25 * bar.smicH ? { p: rate(S, 'maladie', 'p') - 6 } : {});
   add('vieilD', Ba); add('vieilP', P);
   add('af', Ba, !artiste && E.reducMaladie !== false && tauxH < 3.3 * bar.smicH ? { p: rate(S, 'af', 'p') - 1.8 } : {});
@@ -167,12 +181,23 @@ function calc(f, S, brutOverride, light = false) {
   const netAI = r2(B - totS);
   const nd = r2(L.filter((l) => l.nd).reduce((a, l) => a + l.mS, 0));
   const netImposable = r2(netAI + nd);
-  const tauxPAS = +(f.tauxPAS ?? s.tauxPAS ?? 0) || 0;
-  const pas = r2((netImposable * tauxPAS) / 100);
+  // impôt : retenue à la source des artistes non-résidents (art. 182 A bis CGI : 15 % du brut après abattement de 10 %)
+  // sinon prélèvement à la source : taux transmis par la DGFiP, ou grille des taux par défaut (abattement contrats courts ≤ 2 mois)
+  const has = (v) => v !== undefined && v !== null && v !== '';
+  let tauxPAS = 0, pas = 0, pasMode, pasBase = netImposable;
+  if (nonRes && artiste && !s.conventionExo) { pasMode = 'rs182'; tauxPAS = 15; pasBase = r2(B * 0.9); pas = r2(pasBase * 0.15); }
+  else if (nonRes && s.conventionExo) { pasMode = 'exo'; }
+  else if (has(f.tauxPAS) || has(s.tauxPAS)) { pasMode = 'perso'; tauxPAS = +(has(f.tauxPAS) ? f.tauxPAS : s.tauxPAS) || 0; pas = r2((netImposable * tauxPAS) / 100); }
+  else {
+    const debut = f.debut || f.date, fin = f.fin || f.date, court = (new Date(fin) - new Date(debut)) / 864e5 < 62;
+    const abatPAS = court ? pasAbattement(f.date) : 0, baseMois = r2(ctx.moisNI + netImposable);
+    pasMode = 'defaut'; tauxPAS = tauxDefaut(Math.max(0, baseMois - abatPAS)); pas = r2((netImposable * tauxPAS) / 100);
+    var pasInfo = { baseMois, abatPAS };
+  }
   const netPaye = r2(netAI - pas);
   return {
     brut: B, abattement, tDfs, baseAb: Ba, plafSS: r2(plafSS), T1: r2(T1), T2: r2(T2), prevBase: r2(prevBase), baseCSG, jours, heures, courte,
-    artiste, cadre, k, lines: L, totS, totP, netAI, netImposable, tauxPAS, pas, netPaye, cout: r2(B + totP), bar, metier: met.label,
+    artiste, cadre, a1, nonRes, pasMode, pasBase, pasInfo: typeof pasInfo === 'undefined' ? null : pasInfo, k, lines: L, totS, totP, netAI, netImposable, tauxPAS, pas, netPaye, cout: r2(B + totP), bar, metier: met.label,
   };
 }
 
