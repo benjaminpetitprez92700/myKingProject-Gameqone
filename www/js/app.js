@@ -141,7 +141,7 @@ const GAMES = [
   { id: 'tower', name: 'Défense du Royaume', tag: '30 niveaux · 6 mondes · 8 armes', cls: 'g-tower', badge: 'NOUVEAU' },
   { id: 'stratego', name: 'Guerre Éclair', tag: '3D · 48 figurines · 4 niveaux d\'ordi · en ligne', cls: 'g-stratego', badge: 'NOUVEAU' },
   { id: 'paie', name: 'Fiche de paye', tag: 'Bulletins des musiciens · AEM · Congés Spectacles · DSN · AFDAS · bilans', cls: 'g-paie wide', badge: 'NOUVEAU' },
-  { id: 'skel', name: 'Os & Flèches', tag: 'Squelette archer contre zombies · vagues · duel à 2 · shop de skins', cls: 'g-skel wide', badge: 'NOUVEAU' },
+  { id: 'skel', name: 'Os & Flèches', tag: 'Squelette contre zombies à l’horizontale · 1 v Bot · 2 v 2 · vagues · compétences · shop', cls: 'g-skel wide', badge: 'NOUVEAU' },
   { id: 'brick', name: 'Bâtisseur de briques', tag: 'Photographie tes briques, construis avec maquette 3D et livret', cls: 'g-brick wide', badge: 'NOUVEAU' },
   { id: 'foot', name: 'Foot Royal', tag: 'Baby-foot 3D : tire tes figurines, marque, fais chanter le stade !', cls: 'g-foot wide', badge: 'NOUVEAU' },
   { id: 'piano', name: 'Piano Royal', tag: 'Joue librement ou apprends Mozart, Beethoven… · 6 sons', cls: 'g-piano wide', badge: 'NOUVEAU' },

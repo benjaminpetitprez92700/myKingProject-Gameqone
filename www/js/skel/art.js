@@ -69,8 +69,9 @@ export function drawSkeleton(c, o = {}) {
   if (sk === 'knight') { poly(c, [[-13, -63], [13, -63], [11, -40], [-11, -40]], '#9aa4b1', '#3d4652'); c.strokeStyle = '#c9d1db'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, -62); c.lineTo(0, -42); c.stroke(); poly(c, [[-11, -40], [11, -40], [12, -32], [-12, -32]], '#7d8794', '#3d4652'); }
   if (sk === 'pirate') { for (let k = 0; k < 4; k++) { c.fillStyle = k % 2 ? '#f2f2f2' : '#c2312d'; c.fillRect(-12, -62 + k * 5.5, 24, 5.5); } c.strokeStyle = '#4a1310'; c.lineWidth = 1.2; c.strokeRect(-12, -62, 24, 22); c.fillStyle = '#3b2a1a'; c.fillRect(-12, -41, 24, 3); c.fillStyle = '#e1b54a'; c.fillRect(-2, -41.5, 4, 4); }
   if (sk === 'spectre') { poly(c, [[-14, -66], [14, -66], [19, -8], [10, -12], [4, -6], [-3, -12], [-10, -6], [-19, -10]], 'rgba(20,18,32,0.92)', '#6a6aa8'); }
-  // épaules et bras qui tiennent l'arc au-dessus de la tête (on tire vers le haut)
+  // épaules et bras qui tiennent l'arc au-dessus de la tête (on tire vers le haut) ; o.aim === 'side' : arc tendu vers la gauche
   bone(c, -12, -62, 12, -62, 2.6);
+  c.save(); if (o.aim === 'side') { c.translate(0, -66); c.rotate(-Math.PI / 2); c.translate(0, 66); }
   const hl = [-13, -98], hr = [0, -90 + dr * 6];
   bone(c, -12, -62, -21, -80, 3.4); bone(c, -21, -80, hl[0], hl[1], 3);
   bone(c, 12, -62, 17, -78, 3.4); bone(c, 17, -78, hr[0] + 3, hr[1], 3);
@@ -80,6 +81,7 @@ export function drawSkeleton(c, o = {}) {
   c.strokeStyle = bowC; c.lineWidth = 2.8; c.beginPath(); c.moveTo(-17, -94); c.quadraticCurveTo(0, -116, 17, -94); c.stroke();
   c.strokeStyle = 'rgba(240,240,240,0.8)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-17, -94); c.lineTo(0, -91 + dr * 6); c.lineTo(17, -94); c.stroke();
   if (o.arrow !== false) drawProjectile(c, { kind: SKINS.find((s) => s.id === sk)?.proj || 'arrow', x: 0, y: -100 + dr * 6, ang: -Math.PI / 2, t, scale: 0.85 });
+  c.restore();
   // cou + crâne (ou tête du skin)
   bone(c, 0, -62, 0, -68, 3);
   drawSkull(c, 0, -77, sk, t);
@@ -323,5 +325,75 @@ export function makeAmbient(theme) {
     if (theme === 'foret') for (const q of parts) { const a = 0.4 + 0.6 * Math.max(0, Math.sin(t * 2 * q.s + q.p)); c.save(); c.shadowColor = '#d8ff6a'; c.shadowBlur = 8; c.fillStyle = `rgba(220,255,120,${a})`; c.fillRect(q.x + Math.sin(t * q.s + q.p) * 14, q.y + Math.cos(t * 0.7 * q.s + q.p) * 10, 2.2, 2.2); c.restore(); }
     if (theme === 'volcan') for (const q of parts) { const y = H - ((q.y + t * 40 * q.s) % H); c.fillStyle = `rgba(255,${120 + q.p * 15},40,${0.3 + 0.5 * (y / H)})`; c.fillRect(q.x + Math.sin(t * 2 + q.p) * 8, y, 2, 2); }
     if (theme === 'glace') for (const q of parts) { const y = (q.y + t * 30 * q.s) % H; c.fillStyle = 'rgba(255,255,255,0.8)'; c.beginPath(); c.arc(q.x + Math.sin(t + q.p) * 10, y, 1.2 * q.s, 0, 7); c.fill(); }
+  };
+}
+
+// ---------- plateaux horizontaux (zombie à gauche, squelette à droite, vue de dessus) ----------
+// BW × BH : largeur variable selon l'écran, hauteur 360. duel : pas de mur, une base de chaque côté.
+export function drawBoardH(c, T, duel, BW, BH) {
+  const R = rng(11 + T.length * 17);
+  const lin = (x0, y0, x1, y1, stops) => { const g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, col]) => g.addColorStop(o, col)); return g; };
+  const P = {
+    cimetiere: { g: ['#16301f', '#1f3a2a', '#122417'], spk: [50, 100, 60], path: 'rgba(70,55,40,0.55)', base: '#2b4a32', edge: '#4f7a3a' },
+    crypte: { g: ['#2a211c', '#3a2e27', '#241b16'], spk: [90, 75, 65], path: 'rgba(0,0,0,0.35)', base: '#4a3b30', edge: '#6b5646' },
+    foret: { g: ['#13261b', '#1d3a26', '#0f1f15'], spk: [70, 110, 50], path: 'rgba(60,45,25,0.5)', base: '#3b2a1a', edge: '#3e7a2e' },
+    volcan: { g: ['#2b1310', '#3b1a12', '#1a0907'], spk: [110, 50, 30], path: 'rgba(0,0,0,0.3)', base: '#231716', edge: '#ff6a1a' },
+    glace: { g: ['#b9d8ef', '#dceefa', '#a9cbe6'], spk: [150, 190, 220], path: 'rgba(255,255,255,0.35)', base: '#eaf6ff', edge: '#9cc4e4' },
+  }[T];
+  c.fillStyle = lin(0, 0, 0, BH, [[0, P.g[0]], [0.5, P.g[1]], [1, P.g[2]]]); c.fillRect(0, 0, BW, BH);
+  // texture du sol
+  if (T === 'crypte') for (let y = 0; y < BH; y += 30) for (let x = -((y / 30) % 2) * 25; x < BW; x += 50) { c.fillStyle = `rgb(${48 + R() * 20},${40 + R() * 15},${35 + R() * 12})`; c.fillRect(x + 1, y + 1, 48, 28); c.fillStyle = 'rgba(255,255,255,0.04)'; c.fillRect(x + 1, y + 1, 48, 3); }
+  for (let i = 0; i < BW * 0.5; i++) { const [r, g, b] = P.spk; c.fillStyle = `rgba(${r + R() * 30},${g + R() * 40},${b + R() * 30},${T === 'glace' ? 0.35 : 0.4})`; c.fillRect(R() * BW, R() * BH, 1.6, T === 'crypte' || T === 'glace' ? 1.6 : 3 + R() * 3); }
+  // allée centrale (là où volent les flèches)
+  c.fillStyle = lin(0, 0, 0, BH, [[0, 'rgba(0,0,0,0)'], [0.15, P.path], [0.85, P.path], [1, 'rgba(0,0,0,0)']]); c.fillRect(110, 0, BW - 220, BH);
+  // décors propres au thème
+  if (T === 'cimetiere') {
+    const g = c.createRadialGradient(BW * 0.55, -40, 10, BW * 0.55, -40, 320); g.addColorStop(0, 'rgba(248,241,210,0.22)'); g.addColorStop(1, 'rgba(248,241,210,0)'); c.fillStyle = g; c.fillRect(0, 0, BW, BH);
+    for (let i = 0; i < 14; i++) { const x = 130 + R() * (BW - 260), y = i % 2 ? 26 + R() * 30 : BH - 10 - R() * 24; tomb(c, x, y, 0.7 + R() * 0.5, R()); }
+    for (let i = 0; i < 4; i++) deadTree(c, 140 + R() * (BW - 280), i % 2 ? 40 : BH - 6, 0.45, '#0a1510');
+  } else if (T === 'crypte') {
+    for (let i = 0; i < 10; i++) skullDeco(c, 130 + R() * (BW - 260), i % 2 ? 14 + R() * 10 : BH - 14 - R() * 10, 0.8);
+    for (const x of [BW * 0.3, BW * 0.5, BW * 0.7]) for (const y of [8, BH - 8]) { c.fillStyle = '#3b2a1a'; c.fillRect(x - 4, y - 4, 8, 8); }
+  } else if (T === 'foret') {
+    for (let i = 0; i < 9; i++) { const x = 130 + R() * (BW - 260), y = i % 2 ? 10 + R() * 20 : BH - 10 - R() * 20, r = 14 + R() * 12; ell(c, x, y, r, r * 0.9, '#2b1c10', '#1a1008', 2); for (let k = 3; k < r; k += 4) ell(c, x, y, k, k * 0.9, null, 'rgba(120,80,40,0.35)', 1); }
+    for (let i = 0; i < 22; i++) mushroom(c, 120 + R() * (BW - 240), R() < 0.5 ? 20 + R() * 60 : BH - 20 - R() * 50, 0.6 + R() * 0.5, R());
+  } else if (T === 'volcan') {
+    for (const fx of [0.38, 0.62]) { const x0 = BW * fx; c.save(); c.shadowColor = '#ff5a00'; c.shadowBlur = 18; c.strokeStyle = '#ff7a1a'; c.lineWidth = 9; c.beginPath(); c.moveTo(x0, 0); for (let y = 0; y <= BH; y += 20) c.lineTo(x0 + Math.sin(y * 0.04 + fx * 9) * 14, y); c.stroke(); c.strokeStyle = '#ffd36a'; c.lineWidth = 2.5; c.stroke(); c.restore(); }
+    for (let i = 0; i < 50; i++) { const x = 110 + R() * (BW - 220), y = R() * BH; c.strokeStyle = `rgba(255,${80 + R() * 80},20,${0.12 + R() * 0.25})`; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (R() - 0.5) * 30, y + (R() - 0.5) * 30); c.stroke(); }
+  } else if (T === 'glace') {
+    for (let i = 0; i < 40; i++) { c.strokeStyle = 'rgba(90,140,190,0.35)'; c.lineWidth = 1; const x = R() * BW, y = R() * BH; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 22 * (R() - 0.5), y + 22 * (R() - 0.5)); c.lineTo(x + 30 * (R() - 0.5), y + 30 * (R() - 0.5)); c.stroke(); }
+    for (let i = 0; i < 10; i++) { const x = 130 + R() * (BW - 260), y = i % 2 ? 16 : BH - 16; poly(c, [[x - 8, y + 6], [x, y - 14], [x + 8, y + 6]], '#e8f6ff', '#7fa9cc'); }
+  }
+  // bases des deux camps
+  const base = (x0, w, right) => {
+    c.fillStyle = P.base; c.globalAlpha = 0.55; c.fillRect(x0, 0, w, BH); c.globalAlpha = 1;
+    c.fillStyle = P.edge; c.fillRect(right ? x0 : x0 + w - 4, 0, 4, BH);
+    for (let y = 6; y < BH; y += 14) { c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(x0 + ((y * 7) % (w - 10)) + 3, y, 6, 3); }
+  };
+  base(BW - 150, 150, true);
+  if (duel) base(0, 150, false);
+  else {
+    // mur derrière les zombies, à gauche
+    const cols = { cimetiere: ['#4a4f5c', '#3a3e49', '#2c6b3a'], crypte: ['#3a2e27', '#2a211c', '#55402e'], foret: ['#6b4a2a', '#4e351d', '#2c5a2a'], volcan: ['#2b2422', '#1c1715', '#ff6a1a'], glace: ['#bcdcf2', '#8fb9db', '#ffffff'] }[T];
+    c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(56, 0, 50, BH); // plateforme des zombies
+    c.fillStyle = cols[1]; c.fillRect(0, 0, 44, BH);
+    if (T === 'foret') { for (let y = 0; y < BH; y += 18) poly(c, [[0, y + 1], [38, y + 1], [46, y + 9], [38, y + 17], [0, y + 17]], cols[0], '#2a1a0c'); }
+    else for (let x = 0; x < 44; x += 15) for (let y = -((x / 15) % 2) * 15; y < BH; y += 30) { c.fillStyle = cols[0]; c.fillRect(x + 1, y + 1, 13, 28); c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(x + 1, y + 1, 3, 28); }
+    if (T === 'cimetiere') for (let y = 0; y < BH; y += 13) { c.fillStyle = cols[2]; c.fillRect(40 + (y % 3), y, 4 + (y % 5), 7); }
+    if (T === 'volcan') { c.save(); c.shadowColor = '#ff5a00'; c.shadowBlur = 10; c.strokeStyle = '#ff7a1a'; c.lineWidth = 1.6; c.beginPath(); for (let y = 10; y < BH; y += 47) { c.moveTo(4, y); c.lineTo(22, y + 8); c.lineTo(40, y + 2); } c.stroke(); c.restore(); }
+    if (T === 'glace') for (let y = 6; y < BH; y += 23) poly(c, [[44, y], [44, y + 6], [56 + (y % 4) * 2, y + 3]], '#e8f6ff');
+    c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(44, 0, 6, BH);
+  }
+}
+export function makeAmbientH(T, BW, BH) {
+  const R = rng(99), parts = [];
+  const n = { cimetiere: 12, crypte: 6, foret: 28, volcan: 46, glace: 70 }[T];
+  for (let i = 0; i < n; i++) parts.push({ x: R() * BW, y: R() * BH, s: 0.5 + R(), p: R() * 7 });
+  return (c, t) => {
+    if (T === 'cimetiere') for (const q of parts) ell(c, ((q.x + t * 10 * q.s) % (BW + 200)) - 100, q.y, 80 * q.s, 16, 'rgba(200,210,230,0.06)');
+    if (T === 'crypte') for (const x of [BW * 0.3, BW * 0.5, BW * 0.7]) for (const y of [8, BH - 8]) { const f = 1 + Math.sin(t * 13 + x + y) * 0.18; c.save(); c.shadowColor = '#ffb03a'; c.shadowBlur = 22; ell(c, x, y, 5 * f, 5 * f, '#ff9a2a'); ell(c, x, y, 2.4 * f, 2.4 * f, '#fff1b0'); c.restore(); const g = c.createRadialGradient(x, y, 4, x, y, 80); g.addColorStop(0, 'rgba(255,160,60,0.15)'); g.addColorStop(1, 'rgba(255,160,60,0)'); c.fillStyle = g; c.fillRect(x - 80, y - 80, 160, 160); }
+    if (T === 'foret') for (const q of parts) { const a = 0.4 + 0.6 * Math.max(0, Math.sin(t * 2 * q.s + q.p)); c.save(); c.shadowColor = '#d8ff6a'; c.shadowBlur = 8; c.fillStyle = `rgba(220,255,120,${a})`; c.fillRect(q.x + Math.sin(t * q.s + q.p) * 14, q.y + Math.cos(t * 0.7 * q.s + q.p) * 10, 2.2, 2.2); c.restore(); }
+    if (T === 'volcan') for (const q of parts) { const y = BH - ((q.y + t * 40 * q.s) % BH); c.fillStyle = `rgba(255,${120 + q.p * 15},40,${0.3 + 0.5 * (y / BH)})`; c.fillRect(q.x + Math.sin(t * 2 + q.p) * 8, y, 2, 2); }
+    if (T === 'glace') for (const q of parts) { const x = (q.x + t * 25 * q.s) % BW, y = (q.y + t * 18 * q.s) % BH; c.fillStyle = 'rgba(255,255,255,0.85)'; c.beginPath(); c.arc(x, y, 1.3 * q.s, 0, 7); c.fill(); }
   };
 }
