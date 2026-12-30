@@ -211,12 +211,12 @@ export function drawProjectile(c, p) {
 }
 
 export const PICKUPS = {
-  triple: { name: 'Triple tir', icon: '🔱', color: '#4a8bff' },
-  bolt: { name: 'Arbalète', icon: '🎯', color: '#8a8f98' },
-  sword: { name: 'Épées lancées', icon: '🗡️', color: '#d9dee6' },
-  fire: { name: 'Flèches de feu', icon: '🔥', color: '#ff7a1a' },
-  shield: { name: 'Bouclier', icon: '🛡️', color: '#7fd6ff' },
-  heart: { name: 'Vie en plus', icon: '❤️', color: '#ff4d6d' },
+  triple: { name: 'Triple tir', icon: '🔱', color: '#4a8bff', desc: '3 flèches qui se rejoignent au milieu : jusqu’à 3 points par tir' },
+  bolt: { name: 'Arbalète', icon: '🎯', color: '#8a8f98', desc: 'Carreaux ultra-rapides qui traversent les épées du zombie' },
+  sword: { name: 'Épées lancées', icon: '🗡️', color: '#d9dee6', desc: '2 points par touche, le zombie est assommé 1,5 s' },
+  fire: { name: 'Flèches de feu', icon: '🔥', color: '#ff7a1a', desc: '2 points par touche, le zombie brûle (+1 point par seconde) et toutes les 3 touches tu regagnes 1 vie' },
+  shield: { name: 'Bouclier', icon: '🛡️', color: '#7fd6ff', desc: 'Arrête le prochain coup' },
+  heart: { name: 'Vie en plus', icon: '❤️', color: '#ff4d6d', desc: '+1 vie' },
 };
 export function drawPickup(c, p, t) {
   const P = PICKUPS[p.kind], bob = Math.sin(t * 4 + p.x) * 3;

@@ -1395,15 +1395,30 @@ h1, h2 { margin: 0; }
 .sk-play canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .sk-pause { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 8px; width: 42px; height: 42px; border-radius: 50%; border: 0; background: rgba(0,0,0,.5); color: #fff; font-size: 18px; z-index: 2; }
 .sk-play.duel .sk-pause { left: 50%; right: auto; transform: translateX(-50%); }
-.sk-play:not(.duel) .sk-pause { left: 8px; right: auto; }
+.sk-play:not(.duel) .sk-pause { right: 8px; left: auto; }
 .sk-play.rot { inset: auto; top: 0; left: 0; transform-origin: top left; transform: rotate(90deg) translateY(-100%); }
 .sk-fire { position: absolute; width: 78px; height: 78px; border-radius: 50%; border: 3px solid rgba(255,255,255,.55); background: radial-gradient(circle at 40% 35%, rgba(255,120,80,.85), rgba(140,30,20,.85)); font-size: 34px; z-index: 2; touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
 .sk-fire.on { transform: scale(.92); filter: brightness(1.3); }
 .sk-fire.p1 { right: 14px; bottom: 14px; }
-.sk-fire.p2 { left: 14px; bottom: 14px; transform: scaleX(-1); background: radial-gradient(circle at 40% 35%, rgba(255,190,80,.85), rgba(150,90,10,.85)); }
+.sk-play.duel .sk-fire.p1 { right: auto; left: 14px; }
+.sk-play.duel:not(.ctrl-drag) .sk-fire.p1 { left: 160px; }
+.sk-fire.p2 { right: 14px; bottom: 14px; }
+.sk-play.duel:not(.ctrl-drag) .sk-fire.p2 { right: 160px; }
+.sk-fire.p2 { transform: scaleX(-1); background: radial-gradient(circle at 40% 35%, rgba(255,190,80,.85), rgba(150,90,10,.85)); }
 .sk-fire.p2.on { transform: scaleX(-1) scale(.92); }
 .sk-skillbar { position: absolute; top: 50px; display: flex; flex-direction: column; gap: 8px; z-index: 2; align-items: flex-end; pointer-events: none; }
-.sk-skillbar.p1 { right: 10px; } .sk-skillbar.p2 { left: 10px; align-items: flex-start; }
+.sk-skillbar.p1 { left: 10px; align-items: flex-start; } .sk-skillbar.p2 { right: 10px; }
+.sk-move { position: absolute; bottom: 14px; z-index: 2; touch-action: none; user-select: none; -webkit-user-select: none; }
+.sk-move.p1 { left: 14px; } .sk-move.p2 { right: 14px; }
+.sk-move.arrows { display: flex; flex-direction: column; gap: 8px; }
+.sk-move.arrows button { width: 64px; height: 58px; border-radius: 16px; border: 3px solid rgba(255,255,255,.5); background: rgba(20,22,40,.7); color: #fff; font-size: 24px; touch-action: none; box-shadow: 0 4px 12px rgba(0,0,0,.5); }
+.sk-move.arrows button.on { background: rgba(255,226,122,.7); color: #3a2205; transform: scale(.94); }
+.sk-move.joy { width: 124px; height: 124px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.08), rgba(20,22,40,.65)); border: 3px solid rgba(255,255,255,.4); box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+.sk-move.joy::before, .sk-move.joy::after { content: '▲'; position: absolute; left: 50%; transform: translateX(-50%); top: 6px; color: rgba(255,255,255,.55); font-size: 13px; }
+.sk-move.joy::after { content: '▼'; top: auto; bottom: 6px; }
+.sk-knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 40% 35%, #fff, #9aa4b1); box-shadow: 0 4px 10px rgba(0,0,0,.5); pointer-events: none; }
+.sk-move.joy.on .sk-knob { background: radial-gradient(circle at 40% 35%, #fff6c0, #e1b54a); }
+.sk-ctrl { color: #fff; text-align: left; width: 100%; }
 .sk-sklock { background: rgba(0,0,0,.55); color: #ffe27a; font-weight: 800; font-size: 11px; padding: 5px 9px; border-radius: 999px; white-space: nowrap; }
 .sk-skillbar.unlocked .sk-sklock { display: none; }
 .sk-skill { display: none; position: relative; width: 56px; height: 56px; border-radius: 16px; border: 2px solid rgba(255,255,255,.3); color: #fff; pointer-events: auto; touch-action: none; padding: 0;

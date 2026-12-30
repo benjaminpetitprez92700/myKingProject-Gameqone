@@ -1,20 +1,25 @@
 // Os & Flèches — menu (PLAY / SHOP), choix du mode, boutique (skins + compétences), partie et résultats.
 // La partie se joue à l'horizontale : si le téléphone est tenu droit, l'écran de jeu est tourné d'un quart de tour.
 import { SKINS, THEMES, W, drawSkeleton, drawZombie, drawBoard, setH } from './art.js';
-import { Match, SKILLS, SK_UNLOCK, SK_CD } from './engine.js';
+import { Match, SKILLS, LEVELS, SK_UNLOCK, SK_CD } from './engine.js';
 import { sfx, startMusic, stopMusicLoop } from './sound.js';
 
 const MODES = [
-  { id: 'bot', name: '1 v Bot', icon: '🧟', desc: "Le zombie, à gauche, monte et descend et te lance des épées. Toi, le squelette à droite, tu tires. Flèche sur le zombie : +1 point. Flèche dans le mur derrière lui : −1. 5 vies : fais le plus gros score !" },
-  { id: 'duel', name: '2 v 2', icon: '⚔️', desc: "Deux squelettes face à face sur le même téléphone, tenu à l'horizontale : chacun bouge sur sa moitié et tire avec son bouton. 5 vies chacun, le dernier debout gagne ! Points : 1 par seconde, +3 par touche." },
-  { id: 'waves', name: 'Vagues de zombies', icon: '🌊', desc: 'Des vagues de zombies de plus en plus forts : casqués, sprinteurs, brutes… et un Nécromancien toutes les 5 vagues. Le plateau change tous les 5 niveaux.' },
+  { id: 'bot', name: '1 v Bot', icon: '🧟', desc: "Toi, le squelette à gauche, contre le monstre à droite. Flèche sur le monstre : +1 point. Flèche dans le mur derrière lui : −1. Tous les 10 points, le décor change et un nouveau monstre arrive avec sa capacité : " + LEVELS.map((L) => `${L.name} (${L.ability})`).join(', ') + '. 5 vies : va le plus loin possible !' },
+  { id: 'duel', name: '2 v 2', icon: '⚔️', desc: "Deux squelettes face à face sur le même téléphone, tenu à l'horizontale : joueur 1 à gauche, joueur 2 à droite. 5 vies chacun, le dernier debout gagne ! Points : 1 par seconde, +3 par touche ; le décor change tous les 10 points." },
+  { id: 'waves', name: 'Vagues de zombies', icon: '🌊', desc: 'Des vagues de zombies de plus en plus forts : casqués, sprinteurs, brutes… et un Nécromancien toutes les 5 vagues. Le décor change tous les 5 vagues.' },
 ];
 const MAX_EQ = 3;
+const CTRLS = [
+  { id: 'drag', icon: '👆', name: 'Glisser le doigt', desc: 'Pose le doigt sur l’écran et glisse vers le haut ou le bas : le squelette suit ton doigt.' },
+  { id: 'arrows', icon: '⬆️', name: 'Flèches', desc: 'Deux boutons ▲ ▼ en bas à gauche : maintiens pour monter ou descendre.' },
+  { id: 'joy', icon: '🕹️', name: 'Joystick', desc: 'Un joystick en bas à gauche : pousse-le vers le haut ou le bas, plus tu pousses plus tu vas vite.' },
+];
 
 export function mountSkel({ root, fx, getData, saveData, replayIntro }) {
-  const d = Object.assign({ bones: 0, owned: ['skel'], skin: 'skel', skin2: 'skel', best: { bot: 0, waves: 0, wave: 0, duel: [0, 0] }, mode: 'bot', theme: 0, skOwned: ['rafale'], skEq: ['rafale'], shopTab: 'skins' }, getData() || {});
+  const d = Object.assign({ bones: 0, owned: ['skel'], skin: 'skel', skin2: 'skel', best: { bot: 0, waves: 0, wave: 0, duel: [0, 0] }, mode: 'bot', theme: 0, skOwned: ['rafale', 'pluie'], skEq: ['rafale', 'pluie'], shopTab: 'skins', ctrl: 'drag' }, getData() || {});
   d.best = Object.assign({ bot: 0, waves: 0, wave: 0, duel: [0, 0] }, d.best);
-  if (!d.skOwned.includes('rafale')) d.skOwned.unshift('rafale');
+  for (const id of ['pluie', 'rafale']) if (!d.skOwned.includes(id)) { d.skOwned.unshift(id); if (d.skEq.length < MAX_EQ) d.skEq.unshift(id); }
   d.skEq = d.skEq.filter((id) => d.skOwned.includes(id)).slice(0, MAX_EQ);
   const save = () => saveData({ ...d });
   let view = 'menu', match = null, play = null, raf = 0, poll = 0;
@@ -33,11 +38,12 @@ export function mountSkel({ root, fx, getData, saveData, replayIntro }) {
       <button class="btn primary sk-mainbtn sk-playbtn" data-a="play">▶ PLAY</button>
       <button class="btn sk-mainbtn sk-shopbtn" data-a="shop">🛒 SHOP<small>skins · compétences</small></button>
       <div class="sk-eqline">Compétences équipées : ${d.skEq.map((id) => `<span>${SK(id).icon} ${esc(SK(id).name)}</span>`).join('') || '<i>aucune</i>'}</div>
-      <button class="btn ghost" data-a="intro">🎬 Revoir l'intro</button>
-      <div class="sk-help"><b>Comment jouer</b> : tiens le téléphone à l'horizontale. Glisse le doigt pour monter ou descendre ton squelette, maintiens 🏹 pour tirer. À <b>${SK_UNLOCK} points</b>, tes compétences apparaissent avec un compte à rebours de ${SK_CD} s : à 0, touche-les pour les lancer. Bulles bonus : 🔱 triple tir, 🎯 arbalète, 🗡️ épées, 🔥 feu, 🛡️ bouclier, ❤️ vie. Au clavier : ↑ ↓, espace, et 1 2 3 pour les compétences.</div>`;
+      <div class="sk-row"><button class="btn ghost" data-a="settings">⚙️ Paramètres</button><button class="btn ghost" data-a="intro">🎬 Revoir l'intro</button></div>
+      <div class="sk-help"><b>Comment jouer</b> : tiens le téléphone à l'horizontale, ton squelette est à gauche. Déplace-le (${CTRLS.find((x) => x.id === d.ctrl)?.name.toLowerCase()}, à changer dans ⚙️ Paramètres), maintiens 🏹 pour tirer. Tous les 10 points : nouveau décor, nouveau monstre. À <b>${SK_UNLOCK} points</b>, tes compétences apparaissent avec un compte à rebours de ${SK_CD} s : à 0, touche-les pour les lancer. Bulles bonus : 🔱 triple tir, 🎯 arbalète, 🗡️ épées, 🔥 feu, 🛡️ bouclier, ❤️ vie. Au clavier : ↑ ↓, espace, et 1 2 3 pour les compétences.</div>`;
     root.querySelector('[data-a="play"]').onclick = () => { tap(); modes(); };
     root.querySelector('[data-a="shop"]').onclick = () => { tap(); shop(); };
     root.querySelector('[data-a="intro"]').onclick = () => { tap(); replayIntro?.(); };
+    root.querySelector('[data-a="settings"]').onclick = () => { tap(); settings(); };
     hero(root.querySelector('.sk-herocv'));
   }
   function hero(cv) {
@@ -51,13 +57,24 @@ export function mountSkel({ root, fx, getData, saveData, replayIntro }) {
         const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0b1030'); g.addColorStop(1, '#1f3a2a'); c.fillStyle = g; c.fillRect(0, 0, w, h);
         c.save(); c.shadowColor = '#fff6d0'; c.shadowBlur = 30; c.fillStyle = '#f8f1d2'; c.beginPath(); c.arc(w * 0.5, h * 0.3, 20 * s, 0, 7); c.fill(); c.restore();
         // zombie à gauche, squelette à droite, comme en jeu
-        c.save(); c.translate(w * 0.2, h * 0.92 + Math.sin(t * 0.9) * 4); c.scale(s, s); drawZombie(c, { t, walk: Math.sin(t * 0.6), throw: (t % 2) > 1.6 ? 1 : 0 }); c.restore();
-        c.save(); c.translate(w * 0.8, h * 0.95 + Math.sin(t * 1.1 + 1) * 4); c.scale(s * 1.1, s * 1.1); drawSkeleton(c, { skin: d.skin, t, walk: Math.sin(t * 0.8) * 0.6, draw: (t % 1.4) < 0.3 ? 1 : 0, aim: 'side' }); c.restore();
-        const k = (t % 1.4) / 1.4, ax = w * 0.8 - 40 * s - k * w * 0.52, ay = h * 0.6;
-        c.save(); c.translate(ax, ay); c.fillStyle = '#c9ced6'; c.fillRect(-12, -1, 24, 2); c.beginPath(); c.moveTo(-18, 0); c.lineTo(-11, -3.5); c.lineTo(-11, 3.5); c.fill(); c.restore();
+        c.save(); c.translate(w * 0.8, h * 0.92 + Math.sin(t * 0.9) * 4); c.scale(-s, s); drawZombie(c, { t, walk: Math.sin(t * 0.6), throw: (t % 2) > 1.6 ? 1 : 0 }); c.restore();
+        c.save(); c.translate(w * 0.2, h * 0.95 + Math.sin(t * 1.1 + 1) * 4); c.scale(-s * 1.1, s * 1.1); drawSkeleton(c, { skin: d.skin, t, walk: Math.sin(t * 0.8) * 0.6, draw: (t % 1.4) < 0.3 ? 1 : 0, aim: 'side' }); c.restore();
+        const k = (t % 1.4) / 1.4, ax = w * 0.2 + 40 * s + k * w * 0.52, ay = h * 0.6;
+        c.save(); c.translate(ax, ay); c.scale(-1, 1); c.fillStyle = '#c9ced6'; c.fillRect(-12, -1, 24, 2); c.beginPath(); c.moveTo(-18, 0); c.lineTo(-11, -3.5); c.lineTo(-11, 3.5); c.fill(); c.restore();
       });
     };
     anim();
+  }
+
+  // ---------- paramètres : choix des contrôles ----------
+  function settings() {
+    view = 'settings';
+    root.innerHTML = `<h3 class="sk-h3">⚙️ Paramètres</h3><label class="sk-lab">Contrôles pour déplacer le squelette</label>
+      <div class="sk-skills-shop">${CTRLS.map((x) => `<button class="sk-skcard sk-ctrl ${d.ctrl === x.id ? 'on' : ''}" data-c="${x.id}"><span class="sk-skic">${x.icon}</span><div><b>${x.name}</b><small>${x.desc}</small></div><span class="sk-tag">${d.ctrl === x.id ? '✔' : ''}</span></button>`).join('')}</div>
+      <p class="sk-desc small">Tir : maintiens le bouton 🏹. Au clavier : ↑ ↓ pour bouger, espace pour tirer, 1 2 3 pour les compétences.</p>
+      <button class="btn ghost sk-big" data-a="back">‹ Menu</button>`;
+    root.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { d.ctrl = b.dataset.c; save(); tap(); settings(); }));
+    root.querySelector('[data-a="back"]').onclick = () => { tap(); menu(); };
   }
 
   // ---------- PLAY : choix du mode ----------
@@ -68,13 +85,13 @@ export function mountSkel({ root, fx, getData, saveData, replayIntro }) {
       <h3 class="sk-h3">▶ Choisis ton mode</h3>
       <div class="sk-modes">${MODES.map((m) => `<button class="sk-mode ${m.id === d.mode ? 'on' : ''}" data-m="${m.id}"><span>${m.icon}</span><b>${m.name}</b></button>`).join('')}</div>
       <p class="sk-desc">${esc(M.desc)}</p>
-      ${d.mode !== 'waves' ? `<label class="sk-lab">Plateau</label><select class="sk-sel" data-k="theme">${THEMES.map((t, i) => `<option value="${i}" ${i === d.theme ? 'selected' : ''}>${t.icon} ${t.name}</option>`).join('')}</select>` : '<p class="sk-desc small">🗺️ Les plateaux défilent : cimetière, crypte, forêt hantée, volcan, château de glace…</p>'}
-      ${d.mode === 'duel' ? `<label class="sk-lab">Skin du joueur 2 (à gauche)</label><select class="sk-sel" data-k="skin2">${SKINS.filter((s) => d.owned.includes(s.id)).map((s) => `<option value="${s.id}" ${s.id === d.skin2 ? 'selected' : ''}>${s.name}</option>`).join('')}</select>` : ''}
+      <p class="sk-desc small">🗺️ Le décor change au fil de la partie : ${THEMES.map((t) => `${t.icon} ${t.name}`).join(' → ')}</p>
+      ${d.mode === 'duel' ? `<label class="sk-lab">Skin du joueur 2 (à droite)</label><select class="sk-sel" data-k="skin2">${SKINS.filter((s) => d.owned.includes(s.id)).map((s) => `<option value="${s.id}" ${s.id === d.skin2 ? 'selected' : ''}>${s.name}</option>`).join('')}</select>` : ''}
       <div class="sk-eqline">Compétences : ${d.skEq.map((id) => `<span>${SK(id).icon} ${esc(SK(id).name)}</span>`).join('') || '<i>aucune</i>'} <button class="sk-link" data-a="skills">changer</button></div>
       <button class="btn primary sk-big" data-a="go">▶ Lancer la partie</button>
       <button class="btn ghost sk-big" data-a="back">‹ Menu</button>`;
     root.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => { d.mode = b.dataset.m; save(); tap(); modes(); }));
-    root.querySelectorAll('.sk-sel').forEach((s) => (s.onchange = () => { const k = s.dataset.k; d[k] = k === 'theme' ? +s.value : s.value; save(); tap(); }));
+    root.querySelectorAll('.sk-sel').forEach((s) => (s.onchange = () => { const k = s.dataset.k; d[k] = s.value; save(); tap(); }));
     root.querySelector('[data-a="go"]').onclick = () => { tap(); start(); };
     root.querySelector('[data-a="back"]').onclick = () => { tap(); menu(); };
     root.querySelector('[data-a="skills"]').onclick = () => { tap(); d.shopTab = 'skills'; shop('modes'); };
@@ -126,11 +143,13 @@ export function mountSkel({ root, fx, getData, saveData, replayIntro }) {
     play?.remove();
     try { screen.orientation?.lock?.('landscape')?.catch?.(() => {}); } catch (e) {}
     const duel = d.mode === 'duel';
-    play = document.createElement('div'); play.className = 'sk-play' + (duel ? ' duel' : '');
+    play = document.createElement('div'); play.className = 'sk-play' + (duel ? ' duel' : '') + ` ctrl-${d.ctrl}`;
+    const mover = (i) => d.ctrl === 'arrows' ? `<div class="sk-move arrows p${i + 1}" data-p="${i}"><button data-dir="-1" aria-label="Monter">▲</button><button data-dir="1" aria-label="Descendre">▼</button></div>`
+      : d.ctrl === 'joy' ? `<div class="sk-move joy p${i + 1}" data-p="${i}"><div class="sk-knob"></div></div>` : '';
     const bar = (i) => `<div class="sk-skillbar p${i + 1}">${d.skEq.length ? `<div class="sk-sklock">🔒 Compétences à ${SK_UNLOCK} points</div>` : ''}${d.skEq.map((id, k) => `<button class="sk-skill" data-p="${i}" data-k="${k}" aria-label="${esc(SK(id).name)}"><span>${SK(id).icon}</span><b></b></button>`).join('')}</div>`;
     play.innerHTML = `<canvas></canvas><button class="sk-pause" aria-label="Pause">⏸</button>
       <button class="sk-fire p1" aria-label="Tirer">🏹</button>${duel ? '<button class="sk-fire p2" aria-label="Tirer joueur 2">🏹</button>' : ''}
-      ${bar(0)}${duel ? bar(1) : ''}
+      ${bar(0)}${duel ? bar(1) : ''}${mover(0)}${duel ? mover(1) : ''}
       <div class="sk-over"></div>`;
     document.body.appendChild(play);
     layout();
@@ -139,7 +158,7 @@ export function mountSkel({ root, fx, getData, saveData, replayIntro }) {
     const cv = play.querySelector('canvas');
     // coordonnées du doigt dans le repère (éventuellement tourné) de l'écran de jeu
     const mapPoint = (e) => { if (play.classList.contains('rot')) return [e.clientY, window.innerWidth - e.clientX]; const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-    match = new Match({ canvas: cv, mode: d.mode, theme: d.theme, skins: [d.skin, d.skin2], skills: d.skEq, mapPoint, onEnd: result });
+    match = new Match({ canvas: cv, mode: d.mode, skins: [d.skin, d.skin2], skills: d.skEq, mapPoint, drag: d.ctrl === 'drag', onEnd: result });
     if (window.__kgaTest) window.__kgaTest.match = match;
     const hold = (btn, i) => {
       const on = (e) => { e.preventDefault(); match?.setFiring(i, true); btn.classList.add('on'); };
@@ -147,6 +166,21 @@ export function mountSkel({ root, fx, getData, saveData, replayIntro }) {
       btn.addEventListener('pointerdown', on); btn.addEventListener('pointerup', off); btn.addEventListener('pointercancel', off); btn.addEventListener('pointerleave', off);
     };
     hold(play.querySelector('.sk-fire.p1'), 0); if (duel) hold(play.querySelector('.sk-fire.p2'), 1);
+    // flèches ▲ ▼ : maintenir pour bouger
+    play.querySelectorAll('.sk-move.arrows').forEach((m) => m.querySelectorAll('button').forEach((b) => {
+      const i = +m.dataset.p, on = (e) => { e.preventDefault(); match?.setMove(i, +b.dataset.dir); b.classList.add('on'); }, off = () => { match?.setMove(i, 0); b.classList.remove('on'); };
+      b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
+    }));
+    // joystick : on ne garde que la composante haut / bas, dans le repère (peut-être tourné) de l'écran de jeu
+    play.querySelectorAll('.sk-move.joy').forEach((j) => {
+      const i = +j.dataset.p, knob = j.querySelector('.sk-knob'), R = 42; let id = null, c0 = null;
+      const xy = (cx, cy) => (play.classList.contains('rot') ? [cy, window.innerWidth - cx] : [cx, cy]);
+      const upd = (e) => { const [, y] = xy(e.clientX, e.clientY), dy = Math.max(-R, Math.min(R, y - c0[1])); knob.style.transform = `translate(-50%, calc(-50% + ${dy}px))`; match?.setMove(i, Math.abs(dy) < 6 ? 0 : dy / R); };
+      j.addEventListener('pointerdown', (e) => { e.preventDefault(); const r = j.getBoundingClientRect(); c0 = xy(r.left + r.width / 2, r.top + r.height / 2); id = e.pointerId; j.setPointerCapture?.(id); j.classList.add('on'); upd(e); });
+      j.addEventListener('pointermove', (e) => { if (e.pointerId === id) upd(e); });
+      const end = (e) => { if (e.pointerId !== id) return; id = null; knob.style.transform = 'translate(-50%, -50%)'; match?.setMove(i, 0); j.classList.remove('on'); };
+      j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end);
+    });
     play.querySelectorAll('.sk-skill').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (match?.useSkill(+b.dataset.p, +b.dataset.k)) { b.classList.add('pop'); setTimeout(() => b.classList.remove('pop'), 300); } }));
     play.querySelector('.sk-pause').onclick = () => { tap(); pause(); };
     clearInterval(poll); poll = setInterval(skillHud, 100); skillHud();
@@ -181,7 +215,7 @@ export function mountSkel({ root, fx, getData, saveData, replayIntro }) {
   function result(r) {
     view = 'result';
     let earned = 0, title = '', lines = '';
-    if (r.mode === 'bot') { earned = r.hits; const rec = r.score > d.best.bot; if (rec) d.best.bot = r.score; title = rec ? '🏆 Nouveau record !' : '💀 Plus de vies !'; lines = `<p class="sk-score">${r.score} <small>points</small></p><p>${r.hits} zombies touchés · record : ${d.best.bot}</p>`; }
+    if (r.mode === 'bot') { earned = r.hits + (r.level - 1) * 5; const rec = r.score > d.best.bot; if (rec) d.best.bot = r.score; title = rec ? '🏆 Nouveau record !' : '💀 Plus de vies !'; lines = `<p class="sk-score">${r.score} <small>points</small></p><p>Niveau ${r.level} atteint · ${r.hits} touches · record : ${d.best.bot}</p>`; }
     if (r.mode === 'waves') { earned = Math.round(r.score / 2) + r.kills; const rec = r.wave > d.best.wave || (r.wave === d.best.wave && r.score > d.best.waves); if (rec) { d.best.wave = r.wave; d.best.waves = r.score; } title = rec ? '🏆 Nouveau record !' : '💀 La horde a gagné…'; lines = `<p class="sk-score">Vague ${r.wave}</p><p>${r.score} points · ${r.kills} zombies éliminés</p><p class="muted small">Record : vague ${d.best.wave} (${d.best.waves} points)</p>`; }
     if (r.mode === 'duel') { earned = 5; d.best.duel[r.winner]++; title = `🏆 Joueur ${r.winner + 1} gagne !`; lines = `<p class="sk-score">${d.best.duel[0]} – ${d.best.duel[1]}</p><p>victoires joueur 1 – joueur 2</p>`; }
     d.bones += earned; save();
@@ -204,11 +238,11 @@ export function mountSkel({ root, fx, getData, saveData, replayIntro }) {
       if (view === 'pause') { resume(); return true; }
       if (view === 'result') { closePlay(); menu(); return true; }
       if (view === 'shop') { shop.from === 'modes' ? modes() : menu(); return true; }
-      if (view === 'modes') { menu(); return true; }
+      if (view === 'modes' || view === 'settings') { menu(); return true; }
       return false;
     },
     stop() { closePlay(); cancelAnimationFrame(raf); view = 'off'; stopMusicLoop(0.4); },
-    resumeMusic() { if (view === 'menu' || view === 'shop' || view === 'modes') startMusic('menu'); },
+    resumeMusic() { if (['menu', 'shop', 'modes', 'settings'].includes(view)) startMusic('menu'); },
   };
 }
 // (utilisé par l'intro)
